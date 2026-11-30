@@ -1,8 +1,10 @@
-name: Build Android APK
+name: Build Salman Ka Bot Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/salman-offline-first-agent
     paths:
       - "android-app/**"
       - ".github/workflows/build-apk.yml"
@@ -16,9 +18,9 @@ env:
 
 jobs:
   build-apk:
-    name: Expo Android release APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Typecheck and build installable Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: android-app
@@ -47,19 +49,22 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      - name: TypeScript validation
+        run: npm run typecheck
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Assemble release APK
+      - name: Assemble installable debug APK
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload downloadable APK
         uses: actions/upload-artifact@v4
         with:
-          name: hktube-agent-android-apk-${{ github.sha }}
-          path: android-app/android/app/build/outputs/apk/release/app-release.apk
+          name: salman-ka-bot-android-apk-${{ github.sha }}
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
