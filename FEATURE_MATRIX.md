@@ -22,8 +22,8 @@ Status vocabulary: IMPLEMENTED, PARTIAL, PLANNED, BLOCKED. A feature is not IMPL
 | Automation | Visual workflow builder and runner | PLANNED | Trigger/action execution tests |
 | Files | Secure upload and document analysis | PLANNED | File validation and access tests |
 | Desktop | Windows Tauri app | PLANNED | Signed build and smoke test |
-| Mobile | Android Expo app shell, local chat/history and offline model path | PARTIAL | TypeScript and Expo prebuild pass; release APK and device inference test pending |
-| Mobile | Scoped Accessibility actions for Android phone tasks | PARTIAL | Native module is autolinked; release APK, permission, and real-device interaction tests pending |
+| Mobile | Android Expo app shell, local chat/history and offline model path | PARTIAL | TypeScript, Expo prebuild and Actions APK build pass; device inference test pending |
+| Mobile | Scoped Accessibility actions for Android phone tasks | PARTIAL | Native module is autolinked and APK builds; permission and real-device interaction tests pending |
 | Mobile | Device-private file/media shelf | PARTIAL | Import/list/delete code is wired; native device storage test pending; local model analysis is not supported yet |
 | Mobile | Offline-to-online queue and background task recovery | PLANNED | Connectivity queue, retry policy, and foreground/background lifecycle tests |
 | Operations | Audit logs, backups, monitoring | PLANNED | Restore and observability tests |

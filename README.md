@@ -24,7 +24,7 @@ npm run typecheck
 npx expo prebuild --platform android --no-install
 ```
 
-The repository's GitHub Actions workflow assembles and uploads the release APK. Native build and on-device behavior should be considered unverified until that workflow and a device test pass.
+GitHub Actions run [46343343055](https://github.com/mrhkw/hktubepush/actions/runs/46343343055) successfully assembled and uploaded the 153 MB APK for commit `6ed1608`; the downloaded artifact passed ZIP integrity checks. It uses Expo's generated debug signing configuration for test/sideload installs, not Play Store production signing. Actual installation, inference performance, Accessibility behavior and Gmail compatibility still need testing on the target Android phone.
 
 ## Development
 

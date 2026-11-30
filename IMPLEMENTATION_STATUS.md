@@ -26,7 +26,7 @@ Updated: 2026-11-30
 - [ ] Plugin marketplace with OAuth/API connect, test, permissions, logs and disconnect.
 - [ ] MCP client/server lifecycle and n8n-style visual workflow engine.
 - [ ] Document ingestion, design studio, coding workspace and terminal.
-- [ ] Tauri desktop client; Android native release APK and device validation are still pending.
+- [ ] Tauri desktop client; Android on-device validation is still pending.
 - [ ] Production deployment, monitoring, backups and security review.
 
 ## Provider credentials
@@ -38,7 +38,7 @@ Set credentials only as backend environment secrets. No real API keys are commit
 - [x] Explicit in-app approval before every model-selected tap/text entry; exact tap label and foreground app are rechecked after approval, and local agent steps are bounded and shown in the app.
 - [x] Private on-device file/media shelf with bounded import size/count and delete action; its runtime behavior still needs a device test.
 - [x] `npm run typecheck` and Expo Android prebuild pass in the development checkout.
-- [ ] GitHub Actions release APK build and artifact verification.
+- [x] GitHub Actions APK build, artifact download and ZIP integrity verification pass (run 46343343055, commit `6ed1608`; generated debug signing is for test installs, not Play Store release signing).
 - [ ] Install and exercise on Android 10 / Tecno Spark 6; validate memory use, model load time, app visibility, and Gmail accessibility-tree behavior.
 - [ ] Offline attachment/document understanding, resilient background execution, broad app compatibility and coding-model capability.
 - [ ] Durable queue/retry of network-dependent tasks when connectivity returns.
