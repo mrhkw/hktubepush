@@ -1,0 +1,3 @@
+<resources>
+  <string name="hktube_accessibility_description">Lets the user-requested agent read visible screen labels and perform selected taps or scrolling on this phone. Screen text stays on this device unless the user separately chooses an online feature.</string>
+</resources>

@@ -10,6 +10,22 @@ A private-first, modular personal AI operating system. This application is isola
 - Provider availability endpoint that never returns secrets.
 - Request validation, CORS allow-list, API rate limiting and bounded upstream timeouts.
 
+## Android offline agent (partial implementation)
+
+The existing Expo client in `android-app/` now includes an optional **Local** mode. It uses `llama.rn` with the official Qwen3 0.6B Q8_0 GGUF model, which is about 639 MB and is downloaded once into private app storage. Local chat and its existing on-device history do not need an AI API key or a backend after that download. Initial download requires internet. This is on-device inference, not model training.
+
+For phone tasks, install the built APK, download the model, and explicitly enable **HkTube Agent phone control** in Android Accessibility settings. The app can then launch an app and interact with visible accessibility labels, type into a focused non-password text field, scroll, and use Back. Every model-selected tap and text entry requires in-app approval, displays the exact action and current app, and rechecks the visible target before a tap. Keep the phone on and unlocked. Android may pause an agent after it switches to another app; resilient background execution and automatic retry of network-dependent tasks when connectivity returns are not implemented yet. Some apps/screens do not expose usable labels; this is not arbitrary or guaranteed full-phone control. The private file shelf can retain selected files/media locally (up to 1 GB), but the current text model does not analyze those files yet. Online/backend features remain optional and are used only after selecting Online mode.
+
+Development checks:
+```bash
+cd android-app
+npm ci
+npm run typecheck
+npx expo prebuild --platform android --no-install
+```
+
+The repository's GitHub Actions workflow assembles and uploads the release APK. Native build and on-device behavior should be considered unverified until that workflow and a device test pass.
+
 ## Development
 
 API:

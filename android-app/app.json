@@ -8,9 +8,14 @@
     "newArchEnabled": true,
     "android": {
       "package": "com.mrhkw.hktubeagent",
+      "allowBackup": false,
       "adaptiveIcon": { "backgroundColor": "#0b1020" }
     },
-    "plugins": ["expo-document-picker", "expo-secure-store"],
+    "plugins": [
+      "expo-document-picker",
+      "expo-secure-store",
+      ["llama.rn", { "forceCxx20": true, "enableOpenCLAndHexagon": false }]
+    ],
     "extra": { "backendUrl": "" }
   }
 }

@@ -9,6 +9,14 @@
 - Separate read, write, execute and publish permissions.
 - Require human approval for external messages, purchases, publication, production deployment and destructive actions.
 
+## Android on-device phone actions
+- Accessibility control is an explicit device-owner opt-in in Android Settings; the service reads only labels exposed by the active accessibility tree.
+- Local-mode prompts and visible labels are passed to the on-device model, not to an AI API. The downloaded model and existing chat history are kept in app-private/on-device storage.
+- Android app-data backup is disabled for this client; uninstalling or clearing app data removes the locally stored model, chats and imported files.
+- Expose only bounded actions: launch an installed app, tap one uniquely matched exact visible label, type into a focused non-password field, scroll and Back. Do not claim arbitrary screen, app, or OS control.
+- Require an in-app confirmation before every model-selected tap and text entry; show the exact label/text and foreground app, then recheck the app and visible tap label. Password-field typing is blocked in native code.
+- Accessibility trees can contain private content; minimize captured labels and do not persist raw screen snapshots. The app may retain the concise on-device task result in its local history. Disclose that the user must keep the phone unlocked for interactive tasks.
+
 ## Initial API controls
 - CORS allow-list via environment.
 - Request validation and bounded input lengths.

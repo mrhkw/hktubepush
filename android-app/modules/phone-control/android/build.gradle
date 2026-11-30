@@ -1,0 +1,12 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'com.hktube.agent.phonecontrol'
+version = '1.0.0'
+
+android {
+  namespace "com.hktube.agent.phonecontrol"
+  defaultConfig {
+    minSdkVersion rootProject.ext.minSdkVersion
+  }
+}

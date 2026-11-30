@@ -1,6 +1,6 @@
 # Implementation Status
 
-Updated: 2026-11-21
+Updated: 2026-11-30
 
 ## Repository separation
 - `mrhkw/hktubepush` default branch is now the Personal AI OS project.
@@ -26,11 +26,24 @@ Updated: 2026-11-21
 - [ ] Plugin marketplace with OAuth/API connect, test, permissions, logs and disconnect.
 - [ ] MCP client/server lifecycle and n8n-style visual workflow engine.
 - [ ] Document ingestion, design studio, coding workspace and terminal.
-- [ ] Tauri desktop and Expo mobile clients.
+- [ ] Tauri desktop client; Android native release APK and device validation are still pending.
 - [ ] Production deployment, monitoring, backups and security review.
 
 ## Provider credentials
 Set credentials only as backend environment secrets. No real API keys are committed. Providers show configured only when the corresponding server-side key exists; Ollama is disabled unless `OLLAMA_ENABLED=true`.
+
+## Android agent progress (partial)
+- [x] Local/Online mode switch; Local chat uses the downloadable Qwen3 0.6B Q8_0 model and existing device-local chat storage without requiring provider API keys.
+- [x] Expo native-module autolinking for an Android Accessibility service with bounded app-launch, visible-label tap, focused non-password text input, scroll and Back actions.
+- [x] Explicit in-app approval before every model-selected tap/text entry; exact tap label and foreground app are rechecked after approval, and local agent steps are bounded and shown in the app.
+- [x] Private on-device file/media shelf with bounded import size/count and delete action; its runtime behavior still needs a device test.
+- [x] `npm run typecheck` and Expo Android prebuild pass in the development checkout.
+- [ ] GitHub Actions release APK build and artifact verification.
+- [ ] Install and exercise on Android 10 / Tecno Spark 6; validate memory use, model load time, app visibility, and Gmail accessibility-tree behavior.
+- [ ] Offline attachment/document understanding, resilient background execution, broad app compatibility and coding-model capability.
+- [ ] Durable queue/retry of network-dependent tasks when connectivity returns.
+
+The initial model download is approximately 639 MB and needs internet; inference after download is local. This is not model training. The small model may be inaccurate, and Accessibility only exposes what another app makes available. These features do not grant unrestricted phone control.
 
 ## Honesty rule
 A module is not marked complete until implementation and relevant tests are verified. No live provider connection, production deployment or build success is claimed without direct evidence.

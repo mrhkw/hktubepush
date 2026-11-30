@@ -13,7 +13,7 @@ Private-first, low-cost, autonomous within explicitly granted permissions, and a
 - Memory: PostgreSQL + pgvector for hosted/private server deployments; SQLite for single-user local mode.
 - Files: local/private object storage adapter with per-project access controls.
 - Desktop: Tauri shell around the web client with explicit filesystem grants.
-- Mobile: Expo client using the same authenticated API; no direct provider secrets.
+- Mobile: Expo Android client supports an optional on-device model and a narrowly scoped Android Accessibility service; provider/backend access remains a separate optional Online mode, with no provider secrets required for Local mode.
 
 ## Initial provider adapters
 OpenAI, Gemini, Anthropic, DeepSeek and Ollama. Provider availability is configuration-based. A provider is unavailable until credentials or a reachable local endpoint are configured and tested.
@@ -29,7 +29,7 @@ OpenAI, Gemini, Anthropic, DeepSeek and Ollama. Provider availability is configu
 8. Evaluate output and report partial failures honestly.
 
 ## Platform strategy
-Build and verify the web/API foundation first. Reuse the API for Tauri desktop and Expo mobile clients. Local-only functions are available only when a trusted local companion service is installed and paired.
+Build and verify the web/API foundation first. The Android client can run local inference and a small allow-listed set of Accessibility actions after explicit system permission; this does not provide arbitrary OS access. Full orchestrated/cloud functions remain optional and require their respective backend/integration setup.
 
 ## Cost controls
 Prefer local Ollama where suitable, allow model selection per task, enforce request budgets and token limits, cache safe deterministic results, and expose provider usage when available.
