@@ -1,57 +1,52 @@
 # PROJECT_STATUS — Salman Ka Bot
 
 Repository: mrhkw/hktubepush  
-Product: Android-only personal AI agent  
-Working branch: feature/salman-offline-first-agent  
-Baseline: main at 4dce574731072e51dbf4f4d96d96fe8954827b4a  
-Current branch head at this update: aeb2fb356e86a643be7780aa19da1c488dafc3db  
-Status: Gate 0 complete; Gate 1 partial. Build/device validation is pending.
+Branch: feature/salman-offline-first-agent  
+Product: Android-only personal AI assistant  
+Status: UI and offline task-queue foundations updated. No APK build has been started.
 
-## Repository audit
+## Implemented in this branch
 
-- Existing app: React Native + Expo SDK 54 under android-app/.
-- Existing app previously required a hosted backend for chat, agent planning/execution, file inspection, manual connectors and GitHub operations.
-- Existing app stores chat history locally with AsyncStorage and stores provider/GitHub/backend credentials through SecureStore with a weaker AsyncStorage fallback.
-- Existing provider choices are OpenAI, Gemini and Groq. These are no longer required for the offline-first core.
-- Existing Express/TypeScript backend under backend/ is retained for legacy/optional online mode; the intended local core must not depend on it.
-- Existing app had no AccessibilityService implementation or local model runtime in the inspected files.
-- App branding is still HkTube Agent / com.mrhkw.hktubeagent. Salman Ka Bot branding and icon are pending.
-- APK workflow now runs TypeScript validation and assembles a debug APK, which is Android's automatically debug-signed, installable test variant.
+- [x] Audited the existing React Native + Expo SDK 54 Android app and legacy backend.
+- [x] Added docs/SALMAN_AGENT_ARCHITECTURE.md describing the offline-first design, Android permission boundaries and staged delivery plan.
+- [x] Added AsyncStorage-backed task persistence in android-app/src/offlineQueue.ts.
+- [x] When no backend URL is configured, task requests are saved with explicit needs_local_model or queued_online status. They are not falsely reported as executed.
+- [x] When no backend URL is configured, chat history is saved locally and the UI clearly says the local AI model is not installed.
+- [x] Added a fresh New Chat on app launch while retaining previous conversations in local history.
+- [x] Added a three-dot chat-history sheet with conversation selection and New Chat action.
+- [x] Added an animated native-view mascot and starter task suggestion chips.
+- [x] Corrected bottom navigation height/alignment.
+- [x] Changed Expo app display name and slug to Salman Ka Bot.
+- [x] Changed the APK workflow to manual workflow_dispatch only. Pushing commits will not trigger APK builds.
 
-## Completed
+## Explicitly NOT implemented
 
-- [x] Located the connected repository and confirmed default branch main.
-- [x] Created isolated working branch feature/salman-offline-first-agent.
-- [x] Inspected the Android app entry point, API client, local storage, app config, backend routes, provider adapters and APK workflow.
-- [x] Added docs/SALMAN_AGENT_ARCHITECTURE.md with the offline-first architecture and delivery gates.
-- [x] Added a persistent AsyncStorage task queue in android-app/src/offlineQueue.ts.
-- [x] Agent tasks entered without a backend URL are now saved locally with explicit queued_online or needs_local_model status and honest non-execution reasons.
-- [x] Chat history remains local when no backend URL is configured; the app explicitly reports that the local model is not installed instead of pretending to generate an AI answer.
-- [x] File selection no longer fails solely because the optional backend URL is absent; local file analysis is still pending.
-- [x] Agent screen shows the latest saved offline tasks.
-- [x] Chat hides provider selection when no optional backend is configured.
-- [x] Updated .github/workflows/build-apk.yml to typecheck and build an installable debug APK on this feature branch.
+- [ ] No foundation model has been trained or integrated. There is no real offline AI inference yet.
+- [ ] No model weights are bundled/downloaded; model runtime, memory budget and lazy load/unload are pending.
+- [ ] No Android AccessibilityService exists yet; cross-app real clicks and screen reading are not implemented.
+- [ ] No live miniature phone screen or touch-forwarding mirror exists yet.
+- [ ] No automatic WorkManager-based network queue resumption exists yet.
+- [ ] No local semantic file search / vector retrieval exists yet.
+- [ ] No verified Gmail, Snapchat, YouTube or other-app automation integrations exist yet.
+- [ ] App icon artwork and final splash/loading screen are pending.
+- [ ] No typecheck, Gradle build or device validation has been run for the latest UI commits.
 
-## Not completed / blocked
+## Safety and platform constraints
 
-- [ ] Offline chat with a real on-device language model.
-- [ ] Model selection, download, checksum/license validation and device benchmark.
-- [ ] Native AccessibilityService and real cross-app interaction.
-- [ ] SQLite-backed queue and Android WorkManager network resumption. Current queue is persistent but does not auto-resume tasks.
-- [ ] Actual network connectivity monitoring and automatic task replay.
-- [ ] Local file indexing, vector retrieval and user-controlled memory.
-- [ ] Gmail/browser/YouTube/GitHub real workflows and authentication without pasted API keys.
-- [ ] Coding workspace, patch generation, test execution and verification.
-- [ ] New Salman Ka Bot UI, logo, animations and branding.
-- [ ] Typecheck/Gradle workflow result and install test on the target phone.
+- Android Accessibility permission is user-enabled and can be revoked by the user or OS. The app must not attempt to hide its use or evade platform restrictions.
+- Consequential actions such as sending, posting, publishing, purchasing, account creation or deletion require a visible confirmation.
+- Third-party AI apps can only be used when installed, signed in, and their visible UI permits the interaction. There is no guarantee that every app exposes an automatable interface.
+- Offline model size and speed must be selected using measured device RAM, free storage and ABI. Model loading must be lazy and released after idle use; no background inference loop.
 
-## Tests
+## Build policy
 
-- Source review completed for the newly added offline queue and App.tsx wiring.
-- GitHub Actions workflow has been updated to run TypeScript validation and build the APK. The run result has not yet been independently verified in this update.
-- No physical-device test has been performed.
-- Do not treat the offline queue as a local AI model or as automatic online resumption.
+APK workflow is manual only. Do not run it until the user explicitly says development is complete and authorizes APK build.
 
-## Next task
+## Next implementation gates
 
-Verify the GitHub Actions typecheck/build. Then implement Gate 2 by measuring the target phone's RAM, free storage, CPU ABI and Android version before selecting a compatible on-device model/runtime. Do not package an arbitrary large model into the APK.
+1. Add native Android AccessibilityService through a reviewed Expo config plugin and a visible, permission-based automation bridge.
+2. Add a small compatible local inference runtime, benchmarked against the target handset, with lazy load/unload and explicit model download/license/checksum.
+3. Implement actual on-screen phone mirror/remote interaction only if Android APIs and service support it; otherwise expose a clear limitation instead of a fake screen.
+4. Add network detection and persistent WorkManager retries for online-only tasks.
+5. Finish icon, splash/loading, app navigation and diagnostics.
+6. Run static checks and device tests. Only then, with user approval, build the APK.
