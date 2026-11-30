@@ -1,16 +1,23 @@
 {
   "expo": {
-    "name": "HkTube Agent",
-    "slug": "hktube-agent",
+    "name": "Salman Ka Bot",
+    "slug": "salman-ka-bot",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "android": {
       "package": "com.mrhkw.hktubeagent",
-      "adaptiveIcon": { "backgroundColor": "#0b1020" }
+      "adaptiveIcon": {
+        "backgroundColor": "#080d1c"
+      }
     },
-    "plugins": ["expo-document-picker", "expo-secure-store"],
-    "extra": { "backendUrl": "" }
+    "plugins": [
+      "expo-document-picker",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "backendUrl": ""
+    }
   }
 }
