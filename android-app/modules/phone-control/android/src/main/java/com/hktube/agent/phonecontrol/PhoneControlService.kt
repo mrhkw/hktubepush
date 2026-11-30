@@ -61,7 +61,7 @@ class PhoneControlService : AccessibilityService() {
   fun typeText(value: String): Map<String, Any> {
     if (value.length > 2000) return result(false, "Text is limited to 2,000 characters")
     val root = rootInActiveWindow ?: return result(false, "No active screen is available")
-    try {
+    return try {
       val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         ?: return result(false, "No focused text field is available")
       try {
