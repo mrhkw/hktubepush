@@ -3,7 +3,7 @@
 Repository: mrhkw/hktubepush  
 Branch: feature/salman-offline-first-agent  
 Product: Android-only personal AI assistant  
-Status: Existing app audited; security hardening and CI improvements implemented locally. This working tree has not yet been published or validated by a new GitHub Actions run.
+Status: Security hardening and CI improvements are published in commit `8d2fdaec5ee35d55258fdded099aab385a59b995`; GitHub Actions run [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285) is in progress.
 
 ## Implemented in this branch
 
@@ -52,7 +52,7 @@ Status: Existing app audited; security hardening and CI improvements implemented
 
 ## Build policy
 
-The workflow runs on relevant pushes to this feature branch and supports `workflow_dispatch`. Its latest definition has not yet been run against these local changes. Local Gradle builds require an Android SDK; the sandbox did not have one.
+The workflow runs on relevant pushes to this feature branch and supports `workflow_dispatch`. The current CI result is pending at [run 46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285). Local Gradle builds require an Android SDK; the sandbox did not have one.
 
 ## Next implementation gates
 

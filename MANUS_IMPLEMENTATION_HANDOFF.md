@@ -4,7 +4,7 @@ Branch: `feature/salman-offline-first-agent`
 
 ## Latest implementation pass — 2026-12-01
 
-The local working tree contains a security-hardening and CI pass on top of branch baseline `186d17010d61954c4b0aeb2cab0412127248ca89`. These changes are not yet committed or pushed.
+The security-hardening and CI pass is published on top of branch baseline `186d17010d61954c4b0aeb2cab0412127248ca89` as commit `8d2fdaec5ee35d55258fdded099aab385a59b995`. Its GitHub Actions run, [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285), is in progress.
 
 - Local AI Offline now blocks backend chat, agent and attachment-inspection requests rather than implying that cloud requests are offline.
 - New provider credentials use SecureStore only. Legacy plaintext AsyncStorage entries are migrated when secure storage works and then removed; storage failure is surfaced instead of silently falling back to plaintext.
@@ -12,7 +12,7 @@ The local working tree contains a security-hardening and CI pass on top of branc
 - Agent approvals and direct GitHub commit approvals use single-use grants bound to the exact approved payload; replay/tampering has regression coverage.
 - Direct GitHub workspace commits now show a confirmation naming the repository, branch, and file before consuming the grant and writing.
 - Local checks: backend typecheck passed, all 13 backend tests passed, Android typecheck passed, and Expo Android prebuild passed. Gradle could not run because this sandbox has no Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT` are unset); no APK was produced locally.
-- Android dependency audit still reports 13 issues (11 moderate, 2 high). A forced npm fix was not applied because its proposed resolution downgrades Expo across a major SDK version. The updated GitHub Actions workflow checks backend tests, installs Android API 36/build tools 36, builds a debug APK, and uploads checksum/build metadata; it has not run on these local edits yet.
+- Android dependency audit still reports 13 issues (11 moderate, 2 high). A forced npm fix was not applied because its proposed resolution downgrades Expo across a major SDK version. The updated GitHub Actions workflow checks backend tests, installs Android API 36/build tools 36, builds a debug APK, and uploads checksum/build metadata; its result is pending in run `46559490285`.
 - Physical Android 10 / TECNO KE7 validation, release signing and production deployment have not been performed.
 
 ## Work already committed by ChatGPT
