@@ -86,6 +86,63 @@ class SalmanAccessibilityService : AccessibilityService() {
         return output.toString().take(12000)
     }
 
+    fun interactiveNodes(): String {
+        val root = rootInActiveWindow ?: return "[]"
+        val nodes = org.json.JSONArray()
+        fun visit(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 18 || nodes.length() >= 300) return
+            val text = node.text?.toString()?.trim().orEmpty()
+            val desc = node.contentDescription?.toString()?.trim().orEmpty()
+            val rect = android.graphics.Rect()
+            node.getBoundsInScreen(rect)
+            if (node.isVisibleToUser && (text.isNotEmpty() || desc.isNotEmpty() || node.isClickable || node.isEditable || node.isScrollable)) {
+                nodes.put(org.json.JSONObject().apply {
+                    put("text", text); put("description", desc)
+                    put("viewId", node.viewIdResourceName ?: "")
+                    put("className", node.className?.toString() ?: "")
+                    put("clickable", node.isClickable); put("editable", node.isEditable)
+                    put("scrollable", node.isScrollable); put("enabled", node.isEnabled)
+                    put("bounds", org.json.JSONObject().put("left",rect.left).put("top",rect.top).put("right",rect.right).put("bottom",rect.bottom))
+                })
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        root.recycle()
+        return nodes.toString()
+    }
+
+    fun performSemanticAction(selector: String, action: String, value: String?): Boolean {
+        val root = rootInActiveWindow ?: return false
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int): android.view.accessibility.AccessibilityNodeInfo? {
+            if (node == null || depth > 18) return null
+            val matches = node.viewIdResourceName == selector ||
+                node.text?.toString()?.equals(selector, true) == true ||
+                node.contentDescription?.toString()?.equals(selector, true) == true
+            if (matches && node.isVisibleToUser && node.isEnabled) return android.view.accessibility.AccessibilityNodeInfo.obtain(node)
+            for (i in 0 until node.childCount) {
+                val found = find(node.getChild(i), depth + 1)
+                if (found != null) return found
+            }
+            return null
+        }
+        val node = find(root, 0)
+        root.recycle()
+        if (node == null) return false
+        val ok = when (action) {
+            "click" -> node.isClickable && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            "focus" -> node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS)
+            "set_text" -> if (!node.isEditable || value.isNullOrBlank() || value.length > 4000) false else node.performAction(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,
+                android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) })
+            "scroll_forward" -> node.isScrollable && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            "scroll_backward" -> node.isScrollable && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            else -> false
+        }
+        node.recycle()
+        return ok
+    }
+
     fun tap(x: Float, y: Float, done: (Boolean) -> Unit) {
         val path = Path().apply { moveTo(x, y) }
         val gesture = android.accessibilityservice.GestureDescription.Builder()
@@ -129,6 +186,23 @@ class AccessibilityControllerModule(private val context: ReactApplicationContext
         val service = SalmanAccessibilityService.instance
         if (service == null) { promise.reject("ACCESSIBILITY_DISABLED", "Enable Salman Assistant Screen Control in Android Accessibility settings."); return }
         try { promise.resolve(service.screenText()) } catch (error: Exception) { promise.reject("SCREEN_READ_FAILED", error) }
+    }
+
+    @ReactMethod fun getInteractiveNodes(promise: Promise) {
+        val service = SalmanAccessibilityService.instance
+        if (service == null) { promise.reject("ACCESSIBILITY_DISABLED", "Enable the accessibility service in Android settings."); return }
+        try { promise.resolve(service.interactiveNodes()) } catch (error: Exception) { promise.reject("NODE_SCAN_FAILED", error) }
+    }
+
+    @ReactMethod fun performSemanticAction(selector: String, action: String, value: String?, promise: Promise) {
+        val service = SalmanAccessibilityService.instance
+        if (service == null) { promise.reject("ACCESSIBILITY_DISABLED", "Accessibility permission is not enabled."); return }
+        if (selector.isBlank() || selector.length > 300) { promise.reject("INVALID_SELECTOR", "Provide visible text, description or resource ID."); return }
+        if (action !in setOf("click", "focus", "set_text", "scroll_forward", "scroll_backward")) { promise.reject("INVALID_ACTION", "Unsupported semantic action."); return }
+        try {
+            if (service.performSemanticAction(selector, action, value)) promise.resolve(true)
+            else promise.reject("SEMANTIC_ACTION_FAILED", "No matching visible node accepted the action. Refresh the node tree and verify the target.")
+        } catch (error: Exception) { promise.reject("SEMANTIC_ACTION_FAILED", error) }
     }
 
     @ReactMethod fun tap(x: Double, y: Double, promise: Promise) {
