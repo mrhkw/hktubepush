@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export type OfflineTaskStatus = "queued_online" | "needs_local_model" | "cancelled";
+export type OfflineTaskStatus = "queued_online" | "needs_local_model" | "running" | "completed" | "failed" | "cancelled";
 
 export type OfflineTask = {
   id: string;
@@ -30,7 +30,7 @@ const normalizeTasks = (value: unknown): OfflineTask[] => {
     const task = item as Partial<OfflineTask>;
     return typeof task.id === "string"
       && typeof task.goal === "string"
-      && (task.status === "queued_online" || task.status === "needs_local_model" || task.status === "cancelled")
+      && (["queued_online", "needs_local_model", "running", "completed", "failed", "cancelled"] as OfflineTaskStatus[]).includes(task.status as OfflineTaskStatus)
       && typeof task.reason === "string"
       && typeof task.createdAt === "string"
       && typeof task.updatedAt === "string";
@@ -71,6 +71,15 @@ export const enqueueOfflineTask = async (goal: string): Promise<OfflineTask> => 
   const tasks = await loadOfflineTasks();
   await persistTasks([task, ...tasks.filter(item => item.status !== "cancelled")]);
   return task;
+};
+
+export const updateOfflineTask = async (taskId: string, patch: Partial<Pick<OfflineTask, "status" | "reason" | "attempts">>): Promise<OfflineTask[]> => {
+  const now = new Date().toISOString();
+  const tasks = (await loadOfflineTasks()).map(task => task.id === taskId
+    ? { ...task, ...patch, updatedAt: now }
+    : task);
+  await persistTasks(tasks);
+  return tasks;
 };
 
 export const cancelOfflineTask = async (taskId: string): Promise<OfflineTask[]> => {
