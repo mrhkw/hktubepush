@@ -7,6 +7,8 @@ type NativeController = {
   tap(x: number, y: number): Promise<boolean>;
   setFocusedText(value: string): Promise<boolean>;
   captureScreen(): Promise<string>;
+  getInteractiveNodes(): Promise<string>;
+  performSemanticAction(selector: string, action: "click" | "focus" | "set_text" | "scroll_forward" | "scroll_backward", value: string | null): Promise<boolean>;
 };
 
 const native = NativeModules.SalmanAccessibilityController as NativeController | undefined;
@@ -27,3 +29,33 @@ export const typeIntoFocusedField = (value: string) => {
   return controller().setFocusedText(value);
 };
 export const captureCurrentScreen = () => controller().captureScreen();
+
+export type InteractiveNode = {
+  text: string;
+  description: string;
+  viewId: string;
+  className: string;
+  clickable: boolean;
+  editable: boolean;
+  scrollable: boolean;
+  enabled: boolean;
+  bounds: { left: number; top: number; right: number; bottom: number };
+};
+
+export const readInteractiveNodes = async (): Promise<InteractiveNode[]> => {
+  const raw = await controller().getInteractiveNodes();
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Android returned an invalid accessibility node tree.");
+  return parsed as InteractiveNode[];
+};
+
+export const performSemanticDeviceAction = (
+  selector: string,
+  action: "click" | "focus" | "set_text" | "scroll_forward" | "scroll_backward",
+  value: string | null = null
+): Promise<boolean> => {
+  const target = selector.trim();
+  if (!target || target.length > 300) throw new Error("A visible node text, description or resource ID is required.");
+  if (action === "set_text" && (!value?.trim() || value.length > 4000)) throw new Error("Text must contain 1 to 4000 characters.");
+  return controller().performSemanticAction(target, action, value);
+};
