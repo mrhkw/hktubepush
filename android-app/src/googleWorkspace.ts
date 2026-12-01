@@ -22,10 +22,10 @@ export const createGoogleAuthRequest = (clientId: string) => AuthSession.AuthReq
   ? new AuthSession.AuthRequest({
       clientId,
       scopes: GOOGLE_SCOPES,
-      responseType: AuthSession.ResponseType.Token,
+      responseType: AuthSession.ResponseType.Code,
       redirectUri: AuthSession.makeRedirectUri({ scheme: "salmanagent" }),
-      usePKCE: false,
-      extraParams: { access_type: "online", include_granted_scopes: "true", prompt: "consent" },
+      usePKCE: true,
+      extraParams: { access_type: "offline", include_granted_scopes: "true", prompt: "consent" },
     })
   : null;
 
