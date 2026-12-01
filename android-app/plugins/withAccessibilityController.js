@@ -37,8 +37,7 @@ module.exports = function withAccessibilityController(config) {
     android:notificationTimeout="150"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:flagReportViewIds="true"
-    android:flagRetrieveInteractiveWindows="true"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:description="@string/app_name" />`);
     fs.writeFileSync(path.join(javaDir, "SalmanAccessibilityService.kt"), SERVICE_KOTLIN);
     fs.writeFileSync(path.join(javaDir, "AccessibilityControllerModule.kt"), MODULE_KOTLIN);
@@ -51,7 +50,9 @@ module.exports = function withAccessibilityController(config) {
     if (contents.includes("AccessibilityControllerPackage()")) return config;
     const marker = "PackageList(this).packages.apply {";
     if (!contents.includes(marker)) throw new Error("Could not locate Expo PackageList registration in MainApplication.");
-    config.modResults.contents = contents.replace(marker, marker + "\n              add(AccessibilityControllerPackage())");
+    const packageImport = "import com.mrhkw.hktubeagent.accessibility.AccessibilityControllerPackage";
+    const withImport = contents.includes(packageImport) ? contents : contents.replace(/^(package [^\n]+\n)/, "$1\n" + packageImport + "\n");
+    config.modResults.contents = withImport.replace(marker, marker + "\n              add(AccessibilityControllerPackage())");
     return config;
   });
   return config;
