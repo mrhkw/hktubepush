@@ -4,6 +4,17 @@ Status vocabulary: IMPLEMENTED, PARTIAL, PLANNED, BLOCKED. A feature is not IMPL
 
 | Area | Capability | Status | Acceptance evidence |
 |---|---|---|---|
+| Android UI | Suggestions hub, search and categories | IMPLEMENTED | Dedicated searchable prompt page |
+| Android UI | Icon navigation and animated mascot | IMPLEMENTED | Six-tab navigation and existing mascot animation |
+| Android chat | Direct BYOK streaming chat | IMPLEMENTED | OpenAI, Gemini and Groq adapters; backend optional for chat |
+| Android storage | Persistent chat history and preferences | IMPLEMENTED | Serialized AsyncStorage writes; credentials in SecureStore |
+| Android diagnostics | Backend health check | IMPLEMENTED | HTTPS /health verification |
+| Agents | Model-driven planner | PARTIAL | Validated model plan with deterministic fallback; tools remain bounded |
+| Agents | Local offline model inference | PLANNED | Runtime and model download not yet integrated |
+| Agents | Android Accessibility automation | PLANNED | Native service and user-granted permissions not implemented |
+| Integrations | Manual REST connector | PARTIAL | Saved credentials, same-origin paths, HTTPS and allowlists |
+| Integrations | Official OAuth connectors | PLANNED | Google, Microsoft, Slack and other OAuth integrations not implemented |
+| Security | Outbound connector URL validation | IMPLEMENTED | Private/reserved IP blocks, same-origin checks, HTTPS and allowlists |
 | Core | Responsive web workspace | PARTIAL | Initial shell and chat client |
 | Core | Secure backend API | PARTIAL | FastAPI, CORS allow-list, rate limiting |
 | Models | OpenAI adapter | IMPLEMENTED | Server-side request adapter |
