@@ -6,6 +6,7 @@ import { makeApprovalToken } from "./security.js";
 import type { AgentEvent, AgentRequest, ApprovalRequest, PlanStep, ToolName } from "./types.js";
 
 const approvals = new Map<string, { request: ApprovalRequest; token: string; expiresAt: number; consumed: boolean }>();
+const approvalGrants = new Map<string, { fingerprint: string; expiresAt: number; consumed: boolean }>();
 const writeOperations = new Set(["commit_file", "create_branch", "create_pull_request"]);
 
 const inputString = (value: unknown) => typeof value === "string" ? value : "";
@@ -56,22 +57,25 @@ const executeTool = async (step: PlanStep, request: AgentRequest) => {
   throw new Error(`Unsupported tool ${step.tool}`);
 };
 
-const approvalFor = (step: PlanStep) => {
-  const id = step.id;
-  const request: ApprovalRequest = { id, action: step.title, tool: step.tool ?? "webhook", input: step.input ?? {}, reason: step.description, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() };
+const approvalFingerprint = (request: Pick<ApprovalRequest, "id" | "action" | "tool" | "input" | "reason">) => createHash("sha256").update(JSON.stringify({ id: request.id, action: request.action, tool: request.tool, input: request.input, reason: request.reason })).digest("hex");
+
+export const createApprovalChallenge = (action: Omit<ApprovalRequest, "expiresAt">) => {
+  const request: ApprovalRequest = { ...action, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() };
   const token = makeApprovalToken();
-  approvals.set(id, { request, token, expiresAt: Date.now() + 10 * 60_000, consumed: false });
+  approvals.set(request.id, { request, token, expiresAt: Date.now() + 10 * 60_000, consumed: false });
   return { request, token };
 };
+
+const approvalFor = (step: PlanStep) => createApprovalChallenge({ id: step.id, action: step.title, tool: step.tool ?? "webhook", input: step.input ?? {}, reason: step.description });
 
 export async function* runAgent(request: AgentRequest): AsyncGenerator<AgentEvent> {
   const steps = createPlan(request.goal, request.manualPlugins);
   yield { type: "plan", data: steps };
-  const approved = new Set(request.approvedActionIds ?? []);
+  const grants = request.approvalGrants ?? [];
   const observations: unknown[] = [];
   for (const step of steps) {
     yield { type: "step_started", stepId: step.id, data: { title: step.title, description: step.description } };
-    if (stepRequiresApproval(step) && !approved.has(step.id)) {
+    if (stepRequiresApproval(step) && !consumeApprovalGrant({ id: step.id, action: step.title, tool: step.tool ?? "webhook", input: step.input ?? {}, reason: step.description }, grants)) {
       const approval = approvalFor(step);
       yield { type: "approval_required", stepId: step.id, data: { ...approval.request, approvalToken: approval.token } };
       return;
@@ -99,5 +103,18 @@ export const consumeApproval = (approvalId: string, token: string) => {
   const value = approvals.get(approvalId);
   if (!value || value.consumed || Date.now() > value.expiresAt || value.token !== token) throw new Error("Approval is missing, expired, invalid, or already used");
   value.consumed = true;
-  return value.request;
+  const grantToken = makeApprovalToken();
+  approvalGrants.set(grantToken, { fingerprint: approvalFingerprint(value.request), expiresAt: Date.now() + 10 * 60_000, consumed: false });
+  return { request: value.request, grantToken };
+};
+
+export const consumeApprovalGrant = (action: Pick<ApprovalRequest, "id" | "action" | "tool" | "input" | "reason">, grantTokens: string[] = []) => {
+  const fingerprint = approvalFingerprint(action);
+  for (const token of grantTokens) {
+    const grant = approvalGrants.get(token);
+    if (!grant || grant.consumed || Date.now() > grant.expiresAt || grant.fingerprint !== fingerprint) continue;
+    grant.consumed = true;
+    return true;
+  }
+  return false;
 };

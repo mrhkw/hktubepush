@@ -40,7 +40,7 @@ export interface ChatResult {
 
 export interface AgentRequest extends Omit<ChatRequest, "stream"> {
   goal: string;
-  approvedActionIds?: string[];
+  approvalGrants?: string[];
   maxSteps?: number;
   githubToken?: string;
   webhookAllowlist?: string[];

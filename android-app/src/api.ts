@@ -17,7 +17,14 @@ export type GithubRepository = { id: number; full_name: string; name: string; ow
 export type GithubTreeEntry = { path: string; type: "blob" | "tree"; size?: number };
 
 const cleanBase = (baseUrl: string) => baseUrl.trim().replace(/\/$/, "");
-const requireBaseUrl = (baseUrl: string) => { const value = cleanBase(baseUrl); if (!value) throw new Error("Backend URL is not configured. Open Settings, enter your HTTPS backend URL, and press Save."); return value; };
+const requireBaseUrl = (baseUrl: string) => {
+  const value = cleanBase(baseUrl);
+  if (!value) throw new Error("Backend URL is not configured. Open Settings, enter your HTTPS backend URL, and press Save.");
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw new Error("Backend URL is invalid. Enter a complete HTTPS URL."); }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error("Backend URL must use HTTPS and cannot contain embedded credentials, query parameters, or a fragment.");
+  return value;
+};
 const headers = (config: AgentConfig) => ({ "content-type": "application/json", ...(config.backendSecret ? { "x-agent-secret": config.backendSecret } : {}) });
 const request = async <T>(config: AgentConfig, path: string, body: unknown): Promise<T> => {
   const baseUrl = requireBaseUrl(config.baseUrl);
@@ -61,10 +68,10 @@ export const streamChat = async (config: AgentConfig, input: { messages: ChatMes
 };
 
 export const planAgent = (config: AgentConfig, goal: string) => request<{ steps: any[] }>(config, "/v1/agent/plan", { goal });
-export const runAgent = async (config: AgentConfig, goal: string, onEvent: (event: AgentEvent) => void, approvedActionIds: string[] = []) => {
+export const runAgent = async (config: AgentConfig, goal: string, onEvent: (event: AgentEvent) => void, approvalGrants: string[] = []) => {
   const baseUrl = requireBaseUrl(config.baseUrl);
   let response: Response;
-  try { response = await fetch(`${baseUrl}/v1/agent/run`, { method: "POST", headers: headers(config), body: JSON.stringify({ goal, credentials: config.credentials, githubToken: config.githubToken, webhookAllowlist: config.webhookAllowlist, manualPlugins: config.manualPlugins, approvedActionIds, taskType: "agent" }) }); }
+  try { response = await fetch(`${baseUrl}/v1/agent/run`, { method: "POST", headers: headers(config), body: JSON.stringify({ goal, credentials: config.credentials, githubToken: config.githubToken, webhookAllowlist: config.webhookAllowlist, manualPlugins: config.manualPlugins, approvalGrants, taskType: "agent" }) }); }
   catch { throw new Error(`Could not reach the backend at ${baseUrl}. Check the URL, HTTPS certificate, and network connection.`); }
   if (!response.ok) throw new Error(`Agent request failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
   const reader = response.body?.getReader();
@@ -73,10 +80,12 @@ export const runAgent = async (config: AgentConfig, goal: string, onEvent: (even
   while (true) { const { done, value } = await reader.read(); if (done) break; buffer = parseSse(buffer + decoder.decode(value, { stream: true }), onEvent); }
   if (buffer.trim()) parseSse(`${buffer}\n\n`, onEvent);
 };
-export const approveAgentAction = (config: AgentConfig, approvalId: string, approvalToken: string) => request<{ ok: true; approvedActionId: string }>(config, "/v1/agent/approve", { approvalId, approvalToken });
+export const approveAgentAction = (config: AgentConfig, approvalId: string, approvalToken: string) => request<{ ok: true; approvedActionId: string; approvalGrant: string }>(config, "/v1/agent/approve", { approvalId, approvalToken });
 export const inspectFile = (config: AgentConfig, attachment: Attachment) => request<any>(config, "/v1/files/inspect", { attachment });
 export const githubRepositories = (config: AgentConfig) => request<GithubRepository[]>(config, "/v1/github/repositories", { githubToken: config.githubToken });
 export const githubTree = (config: AgentConfig, input: { owner: string; repo: string; branch: string }) => request<{ tree: GithubTreeEntry[] }>(config, "/v1/github/tree", { ...input, githubToken: config.githubToken });
 export const githubFile = (config: AgentConfig, input: { owner: string; repo: string; path: string; branch: string }) => request<{ path: string; sha: string; content: string }>(config, "/v1/github/file", { ...input, githubToken: config.githubToken });
-export const githubCommitFile = (config: AgentConfig, input: { owner: string; repo: string; path: string; branch: string; content: string; message: string }) => request<any>(config, "/v1/github/commit-file", { ...input, githubToken: config.githubToken });
+export type GithubCommitInput = { owner: string; repo: string; path: string; branch: string; content: string; message: string };
+export const prepareGithubCommit = (config: AgentConfig, input: GithubCommitInput) => request<{ approvalId: string; approvalToken: string; action: string; reason: string; expiresAt: string }>(config, "/v1/github/commit-file/prepare", input);
+export const githubCommitFile = (config: AgentConfig, input: GithubCommitInput & { approvalId: string; approvalGrant: string }) => request<any>(config, "/v1/github/commit-file", { ...input, githubToken: config.githubToken });
 export const testManualPlugin = (config: AgentConfig, plugin: ManualPlugin) => request<{ ok: boolean; status: number; url: string; body: string }>(config, "/v1/connectors/manual/test", [plugin]);

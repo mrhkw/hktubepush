@@ -2,12 +2,25 @@
 
 Branch: `feature/salman-offline-first-agent`
 
+## Latest implementation pass — 2026-12-01
+
+The local working tree contains a security-hardening and CI pass on top of branch baseline `186d17010d61954c4b0aeb2cab0412127248ca89`. These changes are not yet committed or pushed.
+
+- Local AI Offline now blocks backend chat, agent and attachment-inspection requests rather than implying that cloud requests are offline.
+- New provider credentials use SecureStore only. Legacy plaintext AsyncStorage entries are migrated when secure storage works and then removed; storage failure is surfaced instead of silently falling back to plaintext.
+- Android backend transport and provider endpoints require HTTPS. Backend `/v1` routes fail closed without the shared secret. Caller-selected provider URLs cannot receive server-configured provider keys; Gemini keys are sent in a header rather than the URL.
+- Agent approvals and direct GitHub commit approvals use single-use grants bound to the exact approved payload; replay/tampering has regression coverage.
+- Direct GitHub workspace commits now show a confirmation naming the repository, branch, and file before consuming the grant and writing.
+- Local checks: backend typecheck passed, all 13 backend tests passed, Android typecheck passed, and Expo Android prebuild passed. Gradle could not run because this sandbox has no Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT` are unset); no APK was produced locally.
+- Android dependency audit still reports 13 issues (11 moderate, 2 high). A forced npm fix was not applied because its proposed resolution downgrades Expo across a major SDK version. The updated GitHub Actions workflow checks backend tests, installs Android API 36/build tools 36, builds a debug APK, and uploads checksum/build metadata; it has not run on these local edits yet.
+- Physical Android 10 / TECNO KE7 validation, release signing and production deployment have not been performed.
+
 ## Work already committed by ChatGPT
 - Added a persisted `AiMode` preference with six selectable modes: Local AI Offline and Levels 1–5.
 - Added a six-mode horizontal selector to the Android chat home screen, with honest setup/limitation text per mode.
 - Existing chat, task/agent, GitHub workspace, connectors, settings, chat history and suggestions were preserved.
 - The mode preference is stored with the existing preferences and survives app restarts.
-- APK CI was triggered for the new commits; see the GitHub Actions run history for actual results.
+- APK CI succeeded on earlier commits; the latest pre-hardening run was `edc5bf24bb455e7d893154ca9a587e613da6975d`. A CI result for this implementation pass is still pending.
 
 ## Critical remaining work — do not mark complete without implementation and tests
 
@@ -20,8 +33,8 @@ Branch: `feature/salman-offline-first-agent`
 ### B. Provider setup and credential security
 - Current app provider support is limited to OpenAI, Gemini and Groq in its existing API/storage types. Add Anthropic, OpenRouter, Mistral, DeepSeek and compatible custom providers only with tested adapters, model discovery, tool/streaming capability checks and connection tests.
 - Add provider setup wizard, per-provider multiple credentials, default model, masked saved-key status, test/replace/remove actions and migration-safe persistence.
-- CRITICAL SECURITY: current storage code has a reduced-protection AsyncStorage fallback when Android SecureStore fails. Replace this with fail-closed behavior or an encrypted Android Keystore-backed solution. Never persist plaintext API keys in AsyncStorage. Keep keys across app updates and never log them.
-- Separate user BYOK credentials from backend service secrets. Backend secrets must remain server-side in Supabase secrets/environment variables.
+- [x] CRITICAL SECURITY: SecureStore-only credential persistence; no plaintext AsyncStorage fallback. Legacy credentials are migrated when possible, then removed; failures are reported without silently writing plaintext.
+- [x] Separate user BYOK credentials from backend service secrets. Backend-only secrets remain in environment configuration, and backend `/v1` access fails closed without the shared secret.
 
 ### C. Level 2 agent and offline execution
 - Existing backend-backed plan/run/approval calls exist. Verify server-side authorization and actual tool execution.
@@ -36,7 +49,7 @@ Branch: `feature/salman-offline-first-agent`
 - Test Android 10 behavior and report unsupported features.
 
 ### E. Level 4 Developer/Computer Agent
-- Existing GitHub workspace can list repositories, inspect files and commit file changes. It is not a full IDE.
+- Existing GitHub workspace can list repositories, inspect files and commit file changes. Agent and direct commit approvals now require a single-use grant bound to the exact action payload. It is not a full IDE.
 - Add safe multi-file editor, diff/review, branch/PR/issue workflows, test/build runners, APK/AAB artifact management and deployment verification.
 - Add sandboxed code execution with strict CPU, memory, filesystem and network limits. Never execute untrusted code in the app process.
 - Browser automation must use authorized, supported browser sessions and require confirmation for consequential actions.
@@ -56,7 +69,7 @@ Branch: `feature/salman-offline-first-agent`
 - Current mode selector is a functional selection UI, not proof that all six capability sets work.
 - Inspect repository for original Salman Ka Bot logo. Use the actual approved asset for launcher/adaptive icon and splash. Do not invent an unrelated logo if asset is absent.
 - Add theme support, onboarding, mode-specific workspace screens, suggestions with real actions, loading/error/empty states and accessibility.
-- Add database migrations, RLS tests, API rate limits, dependency/security scans, unit/integration/UI tests, storage migration tests and performance/battery tests.
+- Add database migrations, Supabase/user-isolation and RLS tests, API rate limits, broader dependency/security scanning, Android UI/device tests, storage migration tests and performance/battery tests. Current backend regression coverage does not substitute for these.
 - Add device testing on Android 10/TECNO KE7 if physical device access is available. Otherwise label `NOT DEVICE VERIFIED`.
 
 ## Required final report

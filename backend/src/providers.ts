@@ -21,16 +21,25 @@ export const chooseProvider = (request: ChatRequest): ProviderName => {
   return "groq";
 };
 
+export const resolveProviderBaseUrl = (provider: ProviderName, override: string | undefined, hasRequestKey: boolean) => {
+  if (override && !hasRequestKey) throw new Error("Custom provider URLs require a user-supplied provider key; server-side keys cannot be sent to custom hosts.");
+  const fallback = provider === "openai" ? config.providers.openaiBaseUrl : provider === "gemini" ? config.providers.geminiBaseUrl : config.providers.groqBaseUrl;
+  const url = new URL(override ?? fallback);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw new Error("Provider endpoints must use HTTPS and must not contain embedded credentials, query parameters, or fragments.");
+  return url.toString().replace(/\/$/, "");
+};
+
 const credentialsFor = (provider: ProviderName, supplied?: ProviderCredentials) => {
   const entry = supplied?.[provider];
-  const apiKey = providerKey(provider, entry?.apiKey);
+  const requestKey = entry?.apiKey?.trim();
+  const apiKey = providerKey(provider, requestKey);
   if (!apiKey) throw new Error(`No ${provider} API key configured. Add a user key in the app or configure ${provider.toUpperCase()}_API_KEY.`);
-  return { apiKey, baseUrl: entry?.baseUrl, model: entry?.model };
+  return { apiKey, baseUrl: resolveProviderBaseUrl(provider, entry?.baseUrl, Boolean(requestKey)), model: entry?.model };
 };
 
 const openAiCompatible = async (provider: "openai" | "groq", request: ChatRequest, stream: boolean) => {
   const credentials = credentialsFor(provider, request.credentials);
-  const baseUrl = credentials.baseUrl ?? (provider === "openai" ? config.providers.openaiBaseUrl : config.providers.groqBaseUrl);
+  const baseUrl = credentials.baseUrl;
   const attachmentParts = (request.attachments ?? []).map(attachment => {
     if (attachment.mimeType.startsWith("image/")) return { type: "image_url" as const, image_url: { url: `data:${attachment.mimeType};base64,${attachment.dataBase64}` } };
     if (attachment.mimeType.startsWith("audio/")) return { type: "input_audio" as const, input_audio: { data: attachment.dataBase64, format: attachment.mimeType.split("/")[1] ?? "wav" } };
@@ -48,13 +57,13 @@ const openAiCompatible = async (provider: "openai" | "groq", request: ChatReques
 
 const gemini = async (request: ChatRequest, stream: boolean) => {
   const credentials = credentialsFor("gemini", request.credentials);
-  const baseUrl = credentials.baseUrl ?? config.providers.geminiBaseUrl;
+  const baseUrl = credentials.baseUrl;
   const contents = request.messages.filter(message => message.role !== "system").map(message => ({ role: message.role === "assistant" ? "model" : "user", parts: typeof message.content === "string" ? [{ text: message.content }] : message.content.map(part => part.type === "text" ? { text: part.text ?? "" } : part.type === "inline_data" ? { inline_data: part.inline_data } : part.type === "image_url" ? { inline_data: { mime_type: "image/jpeg", data: (part.image_url?.url ?? "").split(",").pop() ?? "" } } : part.type === "input_audio" ? { inline_data: { mime_type: `audio/${part.input_audio?.format ?? "wav"}`, data: part.input_audio?.data ?? "" } } : { text: "[unsupported attachment]" }) }));
   if (request.attachments?.length) contents.push({ role: "user", parts: request.attachments.map(attachment => ({ inline_data: { mime_type: attachment.mimeType, data: attachment.dataBase64 } })) });
   const systemInstruction = request.systemPrompt ? { systemInstruction: { parts: [{ text: request.systemPrompt }] } } : {};
   const model = credentials.model ?? config.providers.geminiDefaultModel;
-  const endpoint = stream ? `${baseUrl.replace(/\/$/, "")}/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(credentials.apiKey)}` : `${baseUrl.replace(/\/$/, "")}/models/${model}:generateContent?key=${encodeURIComponent(credentials.apiKey)}`;
-  const response = await withTimeout(endpoint, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ ...systemInstruction, contents, generationConfig: { temperature: request.temperature ?? 0.2, maxOutputTokens: request.maxTokens ?? 4096 } }) }, config.requestTimeoutMs);
+  const endpoint = stream ? `${baseUrl}/models/${model}:streamGenerateContent?alt=sse` : `${baseUrl}/models/${model}:generateContent`;
+  const response = await withTimeout(endpoint, { method: "POST", headers: { ...jsonHeaders, "x-goog-api-key": credentials.apiKey }, body: JSON.stringify({ ...systemInstruction, contents, generationConfig: { temperature: request.temperature ?? 0.2, maxOutputTokens: request.maxTokens ?? 4096 } }) }, config.requestTimeoutMs);
   if (!response.ok) throw new Error(`gemini request failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
   return { response, model };
 };

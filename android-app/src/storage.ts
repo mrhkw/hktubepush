@@ -9,7 +9,7 @@ const PREFS = "hktube-agent:preferences";
 const CHATS = "hktube-agent:chats";
 const PLUGINS = "hktube-agent:manual-plugins";
 const SECRET_PREFIX = "hktube-agent:secret:";
-const FALLBACK_SECRETS = `${SECRET_PREFIX}fallback`;
+const LEGACY_FALLBACK_SECRETS = `${SECRET_PREFIX}fallback`;
 const SECRET_KEYS: Record<keyof SecretState, string> = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", groq: "GROQ_API_KEY", github: "GITHUB_TOKEN", backendSecret: "BACKEND_SHARED_SECRET" };
 
 export const defaultPreferences: Preferences = { backendUrl: "", provider: "groq", persona: "General Assistant", mode: "local_offline", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "llama-3.3-70b-versatile" } };
@@ -23,72 +23,71 @@ export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
   try { const value = await AsyncStorage.getItem(PLUGINS); return value ? JSON.parse(value) : []; } catch { return []; }
 };
 
-// Android can reject the keystore operation when no secure lock screen is
-// configured, after a lock-screen change, or when the keystore is invalidated.
-// The fallback is explicit and surfaced to the user; values are never logged.
-type FallbackStore = Record<string, string>;
 let secureStoreAvailable: boolean | undefined;
-const hasOwn = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
-const readFallbackStore = async (): Promise<FallbackStore> => {
-  try {
-    const value = await AsyncStorage.getItem(FALLBACK_SECRETS);
-    if (!value) return {};
-    const parsed = JSON.parse(value) as unknown;
-    return parsed && typeof parsed === "object" ? parsed as FallbackStore : {};
-  } catch { return {}; }
-};
-const writeFallbackStore = async (store: FallbackStore) => AsyncStorage.setItem(FALLBACK_SECRETS, JSON.stringify(store));
-const updateFallbackStore = async (values: Record<string, string | null>) => {
-  const store = await readFallbackStore();
-  for (const [key, value] of Object.entries(values)) store[key] = value ?? "";
-  await writeFallbackStore(store);
-};
-const removeFallbackKeys = async (keys: string[]) => {
-  const store = await readFallbackStore();
-  let changed = false;
-  for (const key of keys) if (hasOwn(store, key)) { delete store[key]; changed = true; }
-  if (changed) await writeFallbackStore(store);
-};
+let legacyMigration: Promise<void> | undefined;
 const checkSecureStore = async () => {
   if (secureStoreAvailable !== undefined) return secureStoreAvailable;
   try { secureStoreAvailable = await SecureStore.isAvailableAsync(); }
   catch { secureStoreAvailable = false; }
   return secureStoreAvailable;
 };
-const readProtected = async (key: string): Promise<string | null> => {
-  const fallback = await readFallbackStore();
-  // Fallback values take precedence so stale secure values cannot reappear
-  // after a partial secure write failure.
-  if (hasOwn(fallback, key)) return fallback[key] ?? "";
-  if (!(await checkSecureStore())) return null;
-  try { return await SecureStore.getItemAsync(key); }
-  catch { secureStoreAvailable = false; return (await readFallbackStore())[key] ?? null; }
+const migrateLegacyFallback = () => {
+  if (!legacyMigration) legacyMigration = (async () => {
+    let raw: string | null;
+    try { raw = await AsyncStorage.getItem(LEGACY_FALLBACK_SECRETS); }
+    catch { throw new Error("Could not inspect legacy credential storage. Credentials were not loaded."); }
+    if (!raw) return;
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); }
+    catch { await AsyncStorage.removeItem(LEGACY_FALLBACK_SECRETS); throw new Error("Legacy credential data was invalid and has been removed. Re-enter credentials in Settings."); }
+    const entries = parsed && typeof parsed === "object" ? Object.entries(parsed as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && Boolean(entry[1])) : [];
+    let failure: unknown;
+    if (await checkSecureStore()) {
+      try { for (const [key, value] of entries) await SecureStore.setItemAsync(key, value); }
+      catch (error) { failure = error; }
+    } else failure = new Error("SecureStore is unavailable");
+    // Never leave the old plaintext copy on disk, even when secure migration fails.
+    await AsyncStorage.removeItem(LEGACY_FALLBACK_SECRETS);
+    if (failure) throw new Error("Previously saved credentials could not be securely migrated and the plaintext copy was removed. Re-enter them after secure storage is available.");
+  })();
+  return legacyMigration;
 };
-const writeProtectedBatch = async (values: Record<string, string | null>): Promise<"secure" | "fallback"> => {
-  const keys = Object.keys(values);
-  if (await checkSecureStore()) {
-    try {
-      for (const [key, value] of Object.entries(values)) {
-        if (value) await SecureStore.setItemAsync(key, value);
-        else await SecureStore.deleteItemAsync(key);
-      }
-      await removeFallbackKeys(keys);
-      return "secure";
-    } catch { secureStoreAvailable = false; }
+const secureStorageError = () => new Error("Android secure credential storage is unavailable. Configure a device screen lock, restart the app, and try again. Credentials were not saved in plaintext.");
+const readProtected = async (key: string): Promise<string | null> => {
+  await migrateLegacyFallback();
+  if (!(await checkSecureStore())) throw secureStorageError();
+  try { return await SecureStore.getItemAsync(key); }
+  catch { secureStoreAvailable = false; throw secureStorageError(); }
+};
+const writeProtectedBatch = async (values: Record<string, string | null>) => {
+  await migrateLegacyFallback();
+  if (!(await checkSecureStore())) throw secureStorageError();
+  try {
+    for (const [key, value] of Object.entries(values)) {
+      if (value) await SecureStore.setItemAsync(key, value);
+      else await SecureStore.deleteItemAsync(key);
+    }
+  } catch {
+    secureStoreAvailable = false;
+    throw new Error("Android secure credential storage failed. Credentials were not saved to ordinary app storage; check device security settings and try again.");
   }
-  await updateFallbackStore(values);
-  return "fallback";
 };
 
 export const saveManualPlugins = async (plugins: ManualPlugin[]) => {
   const safe = plugins.map(plugin => ({ ...plugin, secret: undefined, password: undefined }));
-  await AsyncStorage.setItem(PLUGINS, JSON.stringify(safe));
+  const previous = await loadManualPlugins();
+  const currentIds = new Set(plugins.map(plugin => plugin.id));
   const protectedValues: Record<string, string | null> = {};
   for (const plugin of plugins) {
     protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`] = plugin.secret ?? null;
     protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_PASSWORD`] = plugin.password ?? null;
   }
+  for (const plugin of previous) if (!currentIds.has(plugin.id)) {
+    protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`] = null;
+    protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_PASSWORD`] = null;
+  }
   await writeProtectedBatch(protectedValues);
+  await AsyncStorage.setItem(PLUGINS, JSON.stringify(safe));
 };
 export const hydrateManualPlugins = async (plugins: ManualPlugin[]) => Promise.all(plugins.map(async plugin => ({ ...plugin, secret: (await readProtected(`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`)) || undefined, password: (await readProtected(`${SECRET_PREFIX}PLUGIN_${plugin.id}_PASSWORD`)) || undefined })));
 export const loadSecrets = async (): Promise<Partial<SecretState>> => {
@@ -103,15 +102,13 @@ export const loadSecrets = async (): Promise<Partial<SecretState>> => {
   }));
   return Object.fromEntries(values) as Partial<SecretState>;
 };
-export type SaveSecretsResult = { storage: "secure" | "fallback"; warning?: string };
+export type SaveSecretsResult = { storage: "secure" };
 export const saveSecrets = async (secrets: SecretState): Promise<SaveSecretsResult> => {
   const keys: Array<keyof SecretState> = ["openai", "gemini", "groq", "github", "backendSecret"];
   const values: Record<string, string | null> = {};
   for (const key of keys) values[`${SECRET_PREFIX}${SECRET_KEYS[key]}`] = secrets[key].trim() || null;
-  const storage = await writeProtectedBatch(values);
-  return storage === "secure"
-    ? { storage }
-    : { storage, warning: "Android SecureStore is unavailable on this device. Credentials were saved in app storage with reduced protection. Enable a screen lock, then save again to restore secure storage." };
+  await writeProtectedBatch(values);
+  return { storage: "secure" };
 };
 export type SecretState = { openai: string; gemini: string; groq: string; github: string; backendSecret: string };
 export const emptySecrets: SecretState = { openai: "", gemini: "", groq: "", github: "", backendSecret: "" };

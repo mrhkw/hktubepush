@@ -3,7 +3,7 @@
 Repository: mrhkw/hktubepush  
 Branch: feature/salman-offline-first-agent  
 Product: Android-only personal AI assistant  
-Status: UI and offline task-queue foundations updated. No APK build has been started.
+Status: Existing app audited; security hardening and CI improvements implemented locally. This working tree has not yet been published or validated by a new GitHub Actions run.
 
 ## Implemented in this branch
 
@@ -17,7 +17,15 @@ Status: UI and offline task-queue foundations updated. No APK build has been sta
 - [x] Added an animated native-view mascot and starter task suggestion chips.
 - [x] Corrected bottom navigation height/alignment.
 - [x] Changed Expo app display name and slug to Salman Ka Bot.
-- [x] Changed the APK workflow to manual workflow_dispatch only. Pushing commits will not trigger APK builds.
+- [x] Local AI Offline now avoids sending chat, agent requests, and attachment inspection to the configured backend.
+- [x] Android credentials now use SecureStore only; no new plaintext AsyncStorage fallback is permitted. Legacy plaintext cache is migrated when possible and then deleted.
+- [x] Android backend requests require HTTPS and Settings disclose which credentials are forwarded to the configured backend.
+- [x] Backend `/v1` routes fail closed when `BACKEND_SHARED_SECRET` is missing; Render configuration now declares the secret.
+- [x] Agent and GitHub commit approvals use single-use grants bound to the exact approved action payload.
+- [x] Direct GitHub workspace commits require an in-app confirmation naming the repository, branch, and file before writing.
+- [x] Server-configured provider keys are blocked from caller-selected provider URLs; Gemini keys are sent in a header, not the URL query.
+- [x] Android CI now runs backend typecheck/tests, targets the generated API 36/build-tools 36 Android configuration, and uploads APK checksum/build metadata.
+- [x] Root `.gitignore` excludes dependencies, generated native project files, environment files, and build artifacts.
 
 ## Explicitly NOT implemented
 
@@ -29,7 +37,11 @@ Status: UI and offline task-queue foundations updated. No APK build has been sta
 - [ ] No local semantic file search / vector retrieval exists yet.
 - [ ] No verified Gmail, Snapchat, YouTube or other-app automation integrations exist yet.
 - [ ] App icon artwork and final splash/loading screen are pending.
-- [ ] No typecheck, Gradle build or device validation has been run for the latest UI commits.
+- [x] Backend TypeScript check passed and all 13 backend regression tests passed locally after these changes.
+- [x] Android TypeScript check passed locally.
+- [x] Expo Android prebuild completed locally.
+- [ ] Gradle APK build is blocked in this sandbox because no Android SDK is installed/configured (`ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset); no APK was produced.
+- [ ] Physical Android 10 / TECNO KE7 device validation remains unperformed.
 
 ## Safety and platform constraints
 
@@ -40,7 +52,7 @@ Status: UI and offline task-queue foundations updated. No APK build has been sta
 
 ## Build policy
 
-APK workflow is manual only. Do not run it until the user explicitly says development is complete and authorizes APK build.
+The workflow runs on relevant pushes to this feature branch and supports `workflow_dispatch`. Its latest definition has not yet been run against these local changes. Local Gradle builds require an Android SDK; the sandbox did not have one.
 
 ## Next implementation gates
 
@@ -49,4 +61,4 @@ APK workflow is manual only. Do not run it until the user explicitly says develo
 3. Implement actual on-screen phone mirror/remote interaction only if Android APIs and service support it; otherwise expose a clear limitation instead of a fake screen.
 4. Add network detection and persistent WorkManager retries for online-only tasks.
 5. Finish icon, splash/loading, app navigation and diagnostics.
-6. Run static checks and device tests. Only then, with user approval, build the APK.
+6. Run device tests and publish the authorized debug APK through CI. Produce a release build only after a valid signing configuration is available.

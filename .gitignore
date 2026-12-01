@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+android-app/android/
+android-app/.expo/
+android-app/dist/
+backend/dist/
+*.apk
+*.aab
