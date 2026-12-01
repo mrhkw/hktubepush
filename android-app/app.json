@@ -9,13 +9,28 @@
     "android": {
       "package": "com.mrhkw.hktubeagent",
       "allowBackup": false,
-      "adaptiveIcon": { "backgroundColor": "#0b1020" }
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1020"
+      }
     },
     "plugins": [
       "expo-document-picker",
       "expo-secure-store",
-      ["llama.rn", { "forceCxx20": true, "enableOpenCLAndHexagon": false }]
+      [
+        "llama.rn",
+        {
+          "forceCxx20": true,
+          "enableOpenCLAndHexagon": false
+        }
+      ]
     ],
-    "extra": { "backendUrl": "" }
+    "extra": {
+      "backendUrl": ""
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#080d1c",
+      "barStyle": "light-content",
+      "enforceContrast": false
+    }
   }
 }
