@@ -13,13 +13,15 @@ const privateIp = (hostname: string): boolean => {
   const lower = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (isIP(lower) === 4) {
     const octets = lower.split(".").map(Number);
-    const [a, b] = octets;
+    const a = octets[0] ?? -1;
+    const b = octets[1] ?? -1;
+    const c = octets[2] ?? -1;
     return a === 0 || a === 10 || a === 127 || a >= 224 || a === 169 && b === 254
       || a === 172 && b >= 16 && b <= 31
-      || a === 192 && (b === 168 || b === 0 && [0, 2].includes(octets[2] ?? -1))
+      || a === 192 && (b === 168 || b === 0 && [0, 2].includes(c))
       || a === 100 && b >= 64 && b <= 127
-      || a === 198 && (b === 18 || b === 19 || b === 51 && octets[2] === 100)
-      || a === 203 && b === 0 && octets[2] === 113
+      || a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)
+      || a === 203 && b === 0 && c === 113
       || a >= 240;
   }
   if (isIP(lower) === 6) {
