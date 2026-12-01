@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Animated, Easing, FlatList, KeyboardAvoidingV
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { StatusBar } from "expo-status-bar";
-import { approveAgentAction, githubCommitFile, githubFile, githubRepositories, githubTree, inspectFile, planAgent, prepareGithubCommit, runAgent, streamChat, testManualPlugin, type AgentConfig, type AgentEvent, type Attachment, type GithubRepository, type GithubTreeEntry, type ManualPlugin, type Provider } from "./src/api";
+import { approveAgentAction, githubCommitFile, githubFile, githubRepositories, githubTree, inspectFile, prepareGithubCommit, runAgent, streamChat, testManualPlugin, type AgentConfig, type AgentEvent, type Attachment, type GithubRepository, type GithubTreeEntry, type ManualPlugin, type Provider } from "./src/api";
 import { credentialsFromSecrets, defaultPreferences, emptySecrets, hydrateManualPlugins, loadChats, loadManualPlugins, loadPreferences, loadSecrets, saveChats, saveManualPlugins, savePreferences, saveSecrets, type AiMode, type Chat, type Preferences, type SecretState } from "./src/storage";
 import { CONNECTOR_CATALOG, CONNECTOR_CATEGORIES } from "./src/connectorCatalog";
 import { enqueueOfflineTask, loadOfflineTasks, type OfflineTask } from "./src/offlineQueue";
@@ -145,7 +145,7 @@ export default function App() {
       } finally { setBusy(false); }
       return;
     }
-    try { const plan = await planAgent(config, agentGoal); setAgentEvents([{ type: "plan", data: plan.steps }]); await runAgent(config, agentGoal, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
+    try { await runAgent(config, agentGoal, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
   };
   const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, agentGoal, event => setAgentEvents(current => [...current, event]), [result.approvalGrant]); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
   const toggleBookmark = (messageId: string) => updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === messageId ? { ...message, bookmarked: !message.bookmarked } : message) }));
