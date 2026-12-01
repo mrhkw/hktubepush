@@ -89,3 +89,19 @@ export type GithubCommitInput = { owner: string; repo: string; path: string; bra
 export const prepareGithubCommit = (config: AgentConfig, input: GithubCommitInput) => request<{ approvalId: string; approvalToken: string; action: string; reason: string; expiresAt: string }>(config, "/v1/github/commit-file/prepare", input);
 export const githubCommitFile = (config: AgentConfig, input: GithubCommitInput & { approvalId: string; approvalGrant: string }) => request<any>(config, "/v1/github/commit-file", { ...input, githubToken: config.githubToken });
 export const testManualPlugin = (config: AgentConfig, plugin: ManualPlugin) => request<{ ok: boolean; status: number; url: string; body: string }>(config, "/v1/connectors/manual/test", [plugin]);
+
+export const checkBackendHealth = async (baseUrl: string): Promise<{ ok: true; service?: string; timestamp?: string }> => {
+  const normalized = cleanBase(baseUrl);
+  if (!normalized) throw new Error("Enter and save an HTTPS backend URL first.");
+  const validated = requireBaseUrl(normalized);
+  let response: Response;
+  try {
+    response = await fetch(`${validated}/health`, { method: "GET", headers: { accept: "application/json" } });
+  } catch {
+    throw new Error("Backend could not be reached. Check the HTTPS URL, deployment status, and internet connection.");
+  }
+  if (!response.ok) throw new Error(`Backend health check failed with HTTP ${response.status}.`);
+  const payload = await response.json() as { ok?: boolean; service?: string; timestamp?: string };
+  if (payload.ok !== true) throw new Error("The server responded, but it is not the expected Salman agent backend.");
+  return { ok: true, service: payload.service, timestamp: payload.timestamp };
+};
