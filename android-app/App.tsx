@@ -15,6 +15,9 @@ import { approveAgentAction, checkBackendHealth, githubCommitFile, githubFile, g
 import { credentialsFromSecrets, defaultPreferences, emptySecrets, hydrateManualPlugins, loadChats, loadManualPlugins, loadPreferences, loadSecrets, saveChats, saveManualPlugins, savePreferences, saveSecrets, type AiMode, type Chat, type Preferences, type SecretState } from "./src/storage";
 import { CONNECTOR_CATALOG, CONNECTOR_CATEGORIES } from "./src/connectorCatalog";
 import { cancelOfflineTask, enqueueOfflineTask, loadOfflineTasks, type OfflineTask } from "./src/offlineQueue";
+import { buildPersonalContext } from "./src/userProfile";
+
+const PERSONAL_CONTEXT = buildPersonalContext();
 
 const personas = ["General Assistant", "Autonomous Agent", "Senior Coder", "Researcher"];
 const AI_MODES: Array<{ id: AiMode; title: string; subtitle: string; requirement: string }> = [
@@ -161,7 +164,7 @@ export default function App() {
         const reply = await generateLocalReply(history);
         updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === assistantId ? { ...message, content: reply } : message) }));
       } else {
-        await streamChat(config, { messages: [...(activeChat?.messages ?? []).map(message => ({ role: message.role, content: message.content })), { role: "user", content: text || "Please analyze the attached files." }], provider: prefs.provider, systemPrompt: "You are Salman Assistant. Be accurate, transparent about uncertainty, and never claim an action happened without evidence.", attachments }, event => {
+        await streamChat(config, { messages: [...(activeChat?.messages ?? []).map(message => ({ role: message.role, content: message.content })), { role: "user", content: text || "Please analyze the attached files." }], provider: prefs.provider, systemPrompt: `You are Salman Assistant. Be accurate, transparent about uncertainty, and never claim an action happened without evidence.\\n\\n${PERSONAL_CONTEXT}`, attachments }, event => {
           if (event.type === "token") updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === assistantId ? { ...message, content: message.content + (event.text ?? "") } : message) }));
           if (event.type === "error") updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === assistantId ? { ...message, content: "Error: " + (event.error ?? "stream failed") } : message) }));
         });
@@ -175,7 +178,7 @@ export default function App() {
     setBusy(true); setAgentEvents([]); setApproval(undefined);
     if (prefs.mode === "local_offline") {
       try {
-        const reply = await generateLocalReply([{ role: "user", content: `Create a safe, practical plan for this task. Do not claim to perform external actions: ${agentGoal}` }]);
+        const reply = await generateLocalReply([{ role: "user", content: `${PERSONAL_CONTEXT}\\n\\nCreate a safe, practical plan for this task. Do not claim to perform external actions: ${agentGoal}` }]);
         setAgentEvents([{ type: "plan", data: reply }, { type: "done", data: "Local model generated this plan. No external actions were performed." }]);
       } catch (error) {
         const task = await enqueueOfflineTask(agentGoal);
@@ -194,9 +197,9 @@ export default function App() {
       } finally { setBusy(false); }
       return;
     }
-    try { await runAgent(config, agentGoal, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }, [], prefs.provider); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
+    try { await runAgent(config, `${PERSONAL_CONTEXT}\\n\\nUser task: ${agentGoal}`, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }, [], prefs.provider); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
   };
-  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, agentGoal, event => setAgentEvents(current => [...current, event]), [result.approvalGrant], prefs.provider); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
+  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, `${PERSONAL_CONTEXT}\\n\\nUser task: ${agentGoal}`, event => setAgentEvents(current => [...current, event]), [result.approvalGrant], prefs.provider); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
   const toggleBookmark = (messageId: string) => updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === messageId ? { ...message, bookmarked: !message.bookmarked } : message) }));
   const togglePin = (chatId: string) => setChats(current => current.map(chatItem => chatItem.id === chatId ? { ...chatItem, pinned: !chatItem.pinned } : chatItem));
 
