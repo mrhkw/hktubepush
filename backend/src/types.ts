@@ -88,6 +88,7 @@ export interface ApprovalRequest {
 
 export interface AgentEvent {
   type: "plan" | "step_started" | "step_completed" | "approval_required" | "message" | "error" | "done";
+  status?: "planning" | "executing" | "waiting_approval" | "succeeded" | "failed" | "completed";
   stepId?: string;
   data: unknown;
 }

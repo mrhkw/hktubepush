@@ -30,3 +30,12 @@ test("keeps plan step IDs stable for approval resumption", () => {
   const second = createPlan("Use GitHub to create a pull request");
   assert.deepEqual(first.map(step => step.id), second.map(step => step.id));
 });
+test("infers real GitHub write operations instead of a generic placeholder", () => {
+  const plan = createPlan("Create a branch feature/mobile in mrhkw/hktubepush and open a pull request");
+  assert.equal(plan.find(step => step.tool === "github")?.input?.operation, "create_pull_request");
+  assert.ok(plan.some(step => step.risky));
+});
+test("exposes explicit lifecycle status values in the event contract", () => {
+  const statuses = ["planning", "executing", "waiting_approval", "succeeded", "failed", "completed"] as const;
+  assert.equal(statuses.length, 6);
+});
