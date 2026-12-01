@@ -43,6 +43,23 @@ export const APP_DIRECTORY: AppEntry[] = [
   A("Review my day","Summarize today's calendar events if calendar access is connected.", "API"),
   A("Prepare an event","Prepare a calendar event with title, time and attendees for my review. Do not save without confirmation.", "Manual approval")
  ]),
+ app("github","GitHub","GH","#24292f","Developer","Browse repositories and review changes",[
+  A("Open a repository","Open GitHub and help me inspect the repository I name. Do not change or publish anything."),
+  A("Review a pull request","Open the pull request I name and summarize the visible changes. Stop before merging.", "Manual approval")
+ ]),
+ app("chatgpt","ChatGPT","AI","#10a37f","AI","Open the installed app for a user-approved task",[
+  A("Open ChatGPT","Open ChatGPT. I will provide the prompt and review the result before any sensitive action."),
+ ]),
+ app("gemini","Gemini","G","#4285f4","AI","Open the installed Gemini app with permission",[
+  A("Open Gemini","Open Gemini and prepare the task I describe. Do not send or publish without my review."),
+ ]),
+ app("spotify","Spotify","S","#1ed760","Media","Open music and playlist workflows",[
+  A("Find music","Open Spotify and find the artist, album or playlist I name."),
+ ]),
+ app("slack","Slack","#","#4a154b","Work","Prepare workspace searches and messages",[
+  A("Find a message","Open Slack and find the conversation I name. Do not send anything."),
+  A("Prepare a message","Prepare a Slack message for review and stop before sending.", "Manual approval")
+ ]),
  app("settings","Android Settings","⚙","#8190a8","Device","Permission-aware Android settings workflows",[
   A("Check permissions","Open Android Settings and help me inspect the permission state. Do not change settings without approval."),
   A("Open accessibility","Open Android Accessibility settings and explain how to enable the Salman service.")
@@ -51,10 +68,10 @@ export const APP_DIRECTORY: AppEntry[] = [
 const categories = ["All", ...Array.from(new Set(APP_DIRECTORY.map(item => item.category)))];
 const styles = StyleSheet.create({
  root:{flex:1}, header:{paddingTop:12,paddingBottom:10,flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
- title:{color:"#f4f7ff",fontSize:23,fontWeight:"900"}, muted:{color:"#94a8c7",fontSize:12,lineHeight:18},
+ title:{color:"#f4f7ff",fontSize:23,fontWeight:"900"}, muted:{color:"#94a8c7",fontSize:12,lineHeight:17},
  search:{backgroundColor:"#111a2e",borderRadius:13,padding:13,color:"#f4f7ff",marginVertical:9},
  row:{flexDirection:"row",gap:7,flexWrap:"wrap"}, chip:{borderWidth:1,borderColor:"#2a3b5d",borderRadius:18,paddingHorizontal:11,paddingVertical:8}, chipActive:{borderColor:"#67e8f9",backgroundColor:"#164151"}, chipText:{color:"#f4f7ff",fontSize:11},
- card:{backgroundColor:"#111a2e",borderWidth:1,borderColor:"#263b5c",borderRadius:17,padding:13,marginTop:10,gap:6},
+ card:{backgroundColor:"#111a2e",borderWidth:1,borderColor:"#263b5c",borderRadius:17,padding:11,marginTop:9,gap:5},
  appRow:{flexDirection:"row",alignItems:"center",gap:11}, logo:{width:44,height:44,borderRadius:14,alignItems:"center",justifyContent:"center"}, logoText:{fontSize:23,color:"white",fontWeight:"900"},
  appName:{color:"#f4f7ff",fontSize:15,fontWeight:"800"}, task:{backgroundColor:"#172440",borderRadius:12,padding:11,marginTop:8,gap:5}, taskTitle:{color:"#f4f7ff",fontWeight:"800",fontSize:13}, taskMode:{color:"#67e8f9",fontSize:9,fontWeight:"900"}, button:{backgroundColor:"#2563eb",borderRadius:10,padding:11,alignItems:"center",marginTop:6}, buttonText:{color:"white",fontWeight:"800",fontSize:12},
  section:{color:"#67e8f9",fontSize:13,fontWeight:"900",marginTop:12}, input:{backgroundColor:"#080d1c",color:"#f4f7ff",padding:11,borderRadius:10,minHeight:75,textAlignVertical:"top"}, empty:{color:"#94a8c7",textAlign:"center",padding:25}
@@ -78,6 +95,6 @@ export default function AppSuggestionsScreen({onChoose}:{onChoose:(prompt:string
    </>}
   </View>)}
   {filtered.length===0&&<Text style={styles.empty}>No matching apps.</Text>}
-  <Text style={styles.muted}>Catalog entries do not mean the app is installed or connected. API tasks need their official integration; Accessibility tasks need Android permission and may vary by app version. Sensitive actions always require your review.</Text>
+  <Text style={styles.muted}>These are task starters, not proof an app is installed or connected. Accessibility tasks require Android permission; API tasks require the official connector. Sensitive actions always require your review.</Text>
  </ScrollView>;
 }
