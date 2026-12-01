@@ -5,6 +5,24 @@ Branch: feature/salman-offline-first-agent
 Product: Android-only personal AI assistant  
 Status: Security hardening and CI improvements are published; GitHub Actions run [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285) passed backend checks/tests and built the debug APK. APK SHA-256: `f85c3ee57d780ba3ae79c254ec7900291e6246348055d4532220aeba3e851a13`.
 
+## Repair branch update — 2026-12-01
+
+Branch: `fix/salman-agent-ui-persistence`
+
+- [x] Added a dedicated Suggestions / Ideas page with searchable prompt categories.
+- [x] Added icon-led bottom navigation, updated visual hierarchy, and preserved the animated mascot.
+- [x] Serialized local chat-history writes and validated saved chat data before loading.
+- [x] Saved non-secret preferences independently from SecureStore credentials so a credential-store failure does not discard ordinary settings.
+- [x] Added direct BYOK streaming chat for OpenAI, Gemini, and Groq when no backend URL is configured.
+- [x] Added a backend health-check action in Settings.
+- [x] Added model-driven task planning with a validated tool allowlist and a rule-based fallback when a provider is unavailable.
+- [x] Kept the selected provider consistent across agent planning and execution.
+- [x] Added cancellation controls for queued offline tasks.
+- [x] Changed connector catalog labels to distinguish saved credentials from integrations that are not implemented.
+- [x] Hardened manual connector URL resolution against cross-origin paths, blocked reserved/private IP targets, and required HTTPS plus explicit host allowlists for webhook/MCP calls.
+- [ ] Latest APK build and artifact verification.
+- [ ] Physical Android device validation.
+
 ## Implemented in this branch
 
 - [x] Audited the existing React Native + Expo SDK 54 Android app and legacy backend.
