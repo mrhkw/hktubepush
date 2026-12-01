@@ -1,7 +1,7 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { loadOfflineTasks, updateOfflineTask } from "./offlineQueue";
-import { loadPreferences, loadSecrets, credentialsFromSecrets, loadManualPlugins, hydrateManualPlugins } from "./storage";
+import { loadPreferences, loadSecrets, credentialsFromSecrets, emptySecrets, loadManualPlugins, hydrateManualPlugins } from "./storage";
 import { runAgent } from "./api";
 
 export const AGENT_BACKGROUND_TASK = "salman-agent-workmanager-resume-v1";
@@ -15,7 +15,7 @@ TaskManager.defineTask(AGENT_BACKGROUND_TASK, async () => {
     const config = {
       baseUrl: prefs.backendUrl,
       backendSecret: secrets.backendSecret,
-      credentials: credentialsFromSecrets(secrets, prefs.models),
+      credentials: credentialsFromSecrets({ ...emptySecrets, ...secrets }, prefs.models),
       githubToken: secrets.github,
       manualPlugins: plugins,
       webhookAllowlist: prefs.webhookAllowlist,
