@@ -304,8 +304,23 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, modelDownload, 
   const [screenImage, setScreenImage] = useState("");
   const [tapX, setTapX] = useState("500");
   const [tapY, setTapY] = useState("500");
-  const [googleRequest, googleResponse, googlePromptAsync] = AuthSession.useAuthRequest({ clientId: googleClientId.trim(), scopes: GOOGLE_SCOPES, responseType: AuthSession.ResponseType.Token, redirectUri: AuthSession.makeRedirectUri({ scheme: "salmanagent" }), extraParams: { access_type: "online", prompt: "consent" } }, { authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth", tokenEndpoint: "https://oauth2.googleapis.com/token", revocationEndpoint: "https://oauth2.googleapis.com/revoke" });
-  useEffect(() => { void (async () => { if (googleResponse?.type !== "success") return; const token = googleResponse.params.access_token; if (!token) { setGoogleStatus("Google did not return an access token."); return; } try { await saveGoogleAccessToken(token); setGoogleStatus("Google account connected securely. Gmail and Drive read-only scopes granted."); } catch (error) { setGoogleStatus(error instanceof Error ? error.message : "Could not save Google access."); } })(); }, [googleResponse]);
+  const [googleRequest, googleResponse, googlePromptAsync] = AuthSession.useAuthRequest({ clientId: googleClientId.trim(), scopes: GOOGLE_SCOPES, responseType: AuthSession.ResponseType.Code, usePKCE: true, redirectUri: AuthSession.makeRedirectUri({ scheme: "salmanagent" }), extraParams: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" } }, { authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth", tokenEndpoint: "https://oauth2.googleapis.com/token", revocationEndpoint: "https://oauth2.googleapis.com/revoke" });
+  useEffect(() => { void (async () => {
+    if (googleResponse?.type !== "success") return;
+    const code = googleResponse.params.code;
+    if (!code || !googleRequest?.codeVerifier) { setGoogleStatus("Google authorization code or PKCE verifier is missing."); return; }
+    try {
+      const tokenResponse = await AuthSession.exchangeCodeAsync({
+        clientId: googleClientId.trim(),
+        code,
+        redirectUri: AuthSession.makeRedirectUri({ scheme: "salmanagent" }),
+        extraParams: { code_verifier: googleRequest.codeVerifier },
+      }, { tokenEndpoint: "https://oauth2.googleapis.com/token" });
+      if (!tokenResponse.accessToken) throw new Error("Google token exchange returned no access token.");
+      await saveGoogleAccessToken(tokenResponse.accessToken);
+      setGoogleStatus("Google PKCE code exchanged and access token stored securely. Run the Gmail + Drive test to verify granted scopes.");
+    } catch (error) { setGoogleStatus(error instanceof Error ? error.message : "Google PKCE token exchange failed."); }
+  })(); }, [googleResponse, googleRequest, googleClientId]);
   useEffect(() => { setDraftPrefs(prefs); }, [prefs]);
   useEffect(() => { setDraftSecrets(secrets); }, [secrets]);
   const setSecret = (key: keyof SecretState, value: string) => setDraftSecrets(current => ({ ...current, [key]: value }));
