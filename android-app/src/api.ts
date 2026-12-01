@@ -57,7 +57,7 @@ const streamDirectProviderChat = async (config: AgentConfig, input: { messages: 
   let headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
   let body: Record<string, unknown>;
   if (input.provider === "gemini") {
-    const contents = input.messages.map(message => ({
+    const contents: Array<{ role: "model" | "user"; parts: Array<Record<string, unknown>> }> = input.messages.map(message => ({
       role: message.role === "assistant" ? "model" : "user",
       parts: [{ text: message.content }]
     }));
