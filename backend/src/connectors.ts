@@ -1,5 +1,5 @@
 import { assertNonEmptyString } from "./config.js";
-import { assertSafeHttpUrl } from "./security.js";
+import { assertSafeHttpsUrl, assertSafeHttpUrl } from "./security.js";
 import type { ManualPlugin } from "./types.js";
 
 const github = async (path: string, init: RequestInit, token: string) => {
@@ -83,7 +83,8 @@ export const webSearch = async (input: Record<string, unknown>) => {
 };
 
 export const webhookTool = async (input: Record<string, unknown>, allowlist: string[] = []) => {
-  const url = assertSafeHttpUrl(assertNonEmptyString(input.url, "url", 2_000), allowlist);
+  if (!allowlist.length) throw new Error("Configure an explicit HTTPS host allowlist before using webhooks.");
+  const url = assertSafeHttpsUrl(assertNonEmptyString(input.url, "url", 2_000), allowlist);
   const method = String(input.method ?? "POST").toUpperCase();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new Error("Webhook method is not allowed");
   const response = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(input.body ?? {}), signal: AbortSignal.timeout(15_000) });
@@ -91,7 +92,8 @@ export const webhookTool = async (input: Record<string, unknown>, allowlist: str
 };
 
 export const mcpTool = async (input: Record<string, unknown>, allowlist: string[] = []) => {
-  const url = assertSafeHttpUrl(assertNonEmptyString(input.url, "url", 2_000), allowlist);
+  if (!allowlist.length) throw new Error("Configure an explicit HTTPS host allowlist before using MCP.");
+  const url = assertSafeHttpsUrl(assertNonEmptyString(input.url, "url", 2_000), allowlist);
   const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: assertNonEmptyString(input.method ?? "tools/list", "mcp.method", 200), params: input.params ?? {} }), signal: AbortSignal.timeout(15_000) });
   return { url: url.toString(), status: response.status, body: await responseBody(response) };
 };
@@ -105,23 +107,23 @@ const pluginHeaders = (plugin: ManualPlugin) => {
 };
 
 export const testManualPlugin = async (plugin: ManualPlugin) => {
-  const url = assertSafeHttpUrl(assertNonEmptyString(plugin.baseUrl, "plugin.baseUrl", 2_000), plugin.allowedHosts ?? []);
+  const url = assertSafeHttpsUrl(assertNonEmptyString(plugin.baseUrl, "plugin.baseUrl", 2_000), plugin.allowedHosts ?? []);
   const response = await fetch(url, { method: "GET", headers: pluginHeaders(plugin), signal: AbortSignal.timeout(15_000) });
   return { ok: response.ok, status: response.status, url: url.toString(), body: await responseBody(response) };
 };
 
 export const resolveManualPluginUrl = (path: string, baseUrl: string, allowedHosts: string[] = []) => {
-  const base = assertSafeHttpUrl(baseUrl, allowedHosts);
+  const base = assertSafeHttpsUrl(baseUrl, allowedHosts);
   const resolved = new URL(path, base);
   if (resolved.origin !== base.origin) throw new Error("Manual connector paths must stay on the configured HTTPS origin.");
-  return assertSafeHttpUrl(resolved.toString(), allowedHosts);
+  return assertSafeHttpsUrl(resolved.toString(), allowedHosts);
 };
 
 export const manualPluginTool = async (input: Record<string, unknown>, plugins: ManualPlugin[] = []) => {
   const pluginId = assertNonEmptyString(input.pluginId, "pluginId", 120);
   const plugin = plugins.find(item => item.id === pluginId && item.enabled !== false);
   if (!plugin) throw new Error(`Manual plugin ${pluginId} is not configured or enabled`);
-  const base = assertSafeHttpUrl(assertNonEmptyString(plugin.baseUrl, "plugin.baseUrl", 2_000), plugin.allowedHosts ?? []);
+  const base = assertSafeHttpsUrl(assertNonEmptyString(plugin.baseUrl, "plugin.baseUrl", 2_000), plugin.allowedHosts ?? []);
   const path = typeof input.path === "string" ? input.path : "";
   const url = resolveManualPluginUrl(path, base.toString(), plugin.allowedHosts ?? []);
   const method = String(input.method ?? "GET").toUpperCase();
