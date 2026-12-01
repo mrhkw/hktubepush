@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/salman-offline-first-agent
+      - fix/salman-agent-ui-persistence
     paths:
       - "android-app/**"
       - "backend/**"
