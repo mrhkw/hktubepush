@@ -3,7 +3,7 @@ import * as TaskManager from "expo-task-manager";
 import { loadOfflineTasks, updateOfflineTask } from "./offlineQueue";
 import { loadPreferences, loadSecrets, credentialsFromSecrets, emptySecrets, loadManualPlugins, hydrateManualPlugins } from "./storage";
 import { runAgent } from "./api";
-import { buildPersonalContext } from "./userProfile";
+import { buildPersonalContext, loadCustomInstructions } from "./userProfile";
 
 export const AGENT_BACKGROUND_TASK = "salman-agent-workmanager-resume-v1";
 
@@ -26,7 +26,7 @@ TaskManager.defineTask(AGENT_BACKGROUND_TASK, async () => {
       await updateOfflineTask(task.id, { status: "running", reason: "Resumed by Android WorkManager." });
       try {
         const events: string[] = [];
-        await runAgent(config, `${buildPersonalContext()}\\n\\nUser task: ${task.goal}`, event => {
+        await runAgent(config, `${buildPersonalContext(await loadCustomInstructions())}\\n\\nUser task: ${task.goal}`, event => {
           if (event.type === "message" || event.type === "done" || event.type === "error") events.push(JSON.stringify(event.data ?? event.type).slice(0, 1_500));
         }, [], prefs.provider);
         await updateOfflineTask(task.id, { status: "completed", reason: events.slice(-3).join("\n") || "Agent run completed." });
