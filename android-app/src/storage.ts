@@ -17,8 +17,20 @@ const VALID_MODES: AiMode[] = ["local_offline", "level_1_assistant", "level_2_ag
 const mergePreferences = (value: Partial<Preferences>): Preferences => ({ ...defaultPreferences, ...value, mode: value.mode && VALID_MODES.includes(value.mode) ? value.mode : defaultPreferences.mode, models: { ...defaultPreferences.models, ...(value.models ?? {}) }, webhookAllowlist: Array.isArray(value.webhookAllowlist) ? value.webhookAllowlist : defaultPreferences.webhookAllowlist });
 export const loadPreferences = async (): Promise<Preferences> => { try { const value = await AsyncStorage.getItem(PREFS); return value ? mergePreferences(JSON.parse(value)) : defaultPreferences; } catch { return defaultPreferences; } };
 export const savePreferences = async (value: Preferences) => { await AsyncStorage.setItem(PREFS, JSON.stringify(mergePreferences(value))); };
-export const loadChats = async (): Promise<Chat[]> => { try { const value = await AsyncStorage.getItem(CHATS); return value ? JSON.parse(value) : []; } catch { return []; } };
-export const saveChats = (value: Chat[]) => AsyncStorage.setItem(CHATS, JSON.stringify(value.slice(0, 100)));
+export const loadChats = async (): Promise<Chat[]> => {
+  try {
+    const value = await AsyncStorage.getItem(CHATS);
+    if (!value) return [];
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed as Chat[] : [];
+  } catch { return []; }
+};
+let chatWriteQueue: Promise<void> = Promise.resolve();
+export const saveChats = (value: Chat[]): Promise<void> => {
+  const snapshot = JSON.stringify(value.slice(0, 100));
+  chatWriteQueue = chatWriteQueue.catch(() => undefined).then(() => AsyncStorage.setItem(CHATS, snapshot));
+  return chatWriteQueue;
+};
 export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
   try { const value = await AsyncStorage.getItem(PLUGINS); return value ? JSON.parse(value) : []; } catch { return []; }
 };
@@ -60,6 +72,7 @@ const readProtected = async (key: string): Promise<string | null> => {
   catch { secureStoreAvailable = false; throw secureStorageError(); }
 };
 const writeProtectedBatch = async (values: Record<string, string | null>) => {
+  if (Object.keys(values).length === 0) return;
   await migrateLegacyFallback();
   if (!(await checkSecureStore())) throw secureStorageError();
   try {
@@ -79,8 +92,8 @@ export const saveManualPlugins = async (plugins: ManualPlugin[]) => {
   const currentIds = new Set(plugins.map(plugin => plugin.id));
   const protectedValues: Record<string, string | null> = {};
   for (const plugin of plugins) {
-    protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`] = plugin.secret ?? null;
-    protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_PASSWORD`] = plugin.password ?? null;
+    if (plugin.secret !== undefined) protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`] = plugin.secret || null;
+    if (plugin.password !== undefined) protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_PASSWORD`] = plugin.password || null;
   }
   for (const plugin of previous) if (!currentIds.has(plugin.id)) {
     protectedValues[`${SECRET_PREFIX}PLUGIN_${plugin.id}_SECRET`] = null;
