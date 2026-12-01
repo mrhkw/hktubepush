@@ -24,7 +24,8 @@
           "forceCxx20": true,
           "enableOpenCL": false
         }
-      ]
+      ],
+      "./plugins/withAccessibilityController"
     ],
     "extra": {
       "backendUrl": "",
