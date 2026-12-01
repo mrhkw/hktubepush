@@ -37,9 +37,12 @@ Set credentials only as backend environment secrets. No real API keys are commit
 - [x] Expo native-module autolinking for an Android Accessibility service with bounded app-launch, visible-label tap, focused non-password text input, scroll and Back actions.
 - [x] Explicit in-app approval before every model-selected tap/text entry; exact tap label and foreground app are rechecked after approval, and local agent steps are bounded and shown in the app.
 - [x] Private on-device file/media shelf with bounded import size/count and delete action; its runtime behavior still needs a device test.
+- [x] Gmail-first-email task preset; Accessibility snapshots now retain more visible text/content descriptions, and read-only requests block typing and taps on common data-changing controls.
+- [x] Local task prompt treats email/webpage content as untrusted data; task context remains bounded before being sent to the on-device model.
 - [x] `npm run typecheck` and Expo Android prebuild pass in the development checkout.
 - [x] GitHub Actions APK build, artifact download and ZIP integrity verification pass (run 46343343055, commit `6ed1608`; generated debug signing is for test installs, not Play Store release signing).
 - [ ] Install and exercise on Android 10 / Tecno Spark 6; validate memory use, model load time, app visibility, and Gmail accessibility-tree behavior.
+- [ ] Verify Gmail first-email flow across inbox and message-body screens; Gmail may omit or restructure Accessibility labels and the current small local model may choose incorrect steps.
 - [ ] Offline attachment/document understanding, resilient background execution, broad app compatibility and coding-model capability.
 - [ ] Durable queue/retry of network-dependent tasks when connectivity returns.
 

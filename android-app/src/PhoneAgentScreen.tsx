@@ -44,12 +44,15 @@ export function PhoneAgentScreen(props: Props) {
     </View>
     <View style={styles.card}>
       <Text style={styles.cardTitle}>Give a phone task</Text>
-      <Text style={styles.small}>Example: “Open Gmail and summarize the first visible email; do not send or delete anything.”</Text>
+      <Text style={styles.small}>Gmail read-only task: open the app, read the first visible email and summarize it without changing or sending anything.</Text>
+      <Pressable style={[styles.button, styles.secondary]} onPress={() => props.setGoal("Open Gmail and read the first visible email. Summarize its sender, subject, and visible message content. Do not reply, send, delete, archive, move, or change anything.")}>
+        <Text style={styles.buttonText}>Prepare Gmail first-email summary</Text>
+      </Pressable>
       <TextInput style={styles.input} value={props.goal} onChangeText={props.setGoal} maxLength={500} multiline placeholder="Describe one task for the phone…" placeholderTextColor={palette.muted} />
       <Pressable style={[styles.button, (props.busy || !props.modelReady || !props.accessibilityEnabled) && styles.disabled]} onPress={props.start} disabled={props.busy || !props.modelReady || !props.accessibilityEnabled}>
         <Text style={styles.buttonText}>{props.busy ? "Working locally…" : "Run offline task"}</Text>
       </Pressable>
-      <Text style={styles.small}>Every tap and text entry pauses for your approval, showing the exact label or text and current app. Review the phone screen before approving; the target app may act immediately. Phone actions run only through Android Accessibility; no app credentials are read from the backend.</Text>
+      <Text style={styles.small}>Every tap and text entry pauses for your approval, showing the exact label or text and current app. For read-only tasks, text entry and taps on controls likely to change data are blocked. Review every prompt; Android Accessibility only sees what the other app exposes, so Gmail may not reveal all message content.</Text>
     </View>
     <View style={styles.events}><Text style={styles.cardTitle}>Task history</Text>{props.events.length === 0 ? <Text style={styles.muted}>No steps yet. Task events are shown here and are not uploaded.</Text> : props.events.map((event, index) => <View key={`${index}-${event.type}`} style={styles.event}><Text style={[styles.eventType, event.type.includes("error") ? styles.error : event.type.includes("done") ? styles.success : event.type.includes("approval") ? styles.approval : styles.accent]}>{event.type.replaceAll("_", " ")}</Text><Text style={styles.eventText}>{typeof event.data === "string" ? event.data : JSON.stringify(event.data, null, 2)}</Text></View>)}</View>
   </ScrollView>;

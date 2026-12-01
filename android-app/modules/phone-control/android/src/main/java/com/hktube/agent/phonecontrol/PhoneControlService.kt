@@ -40,7 +40,7 @@ class PhoneControlService : AccessibilityService() {
       val labels = ArrayList<String>()
       collectLabels(root, labels, 0)
       val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: activePackage
-      mapOf("packageName" to packageName, "labels" to labels.distinct().take(80))
+      mapOf("packageName" to packageName, "labels" to labels.distinct().take(160))
     } finally { root.recycle() }
   }
 
@@ -108,15 +108,17 @@ class PhoneControlService : AccessibilityService() {
   }
 
   private fun collectLabels(node: AccessibilityNodeInfo, output: MutableList<String>, depth: Int) {
-    if (depth > 18 || output.size >= 80) return
+    if (depth > 24 || output.size >= 240 || !node.isVisibleToUser) return
     if (!node.isPassword) {
-      val label = (node.text ?: node.contentDescription)?.toString()?.trim().orEmpty()
-      if (label.isNotEmpty()) output.add(label.take(180))
+      val text = node.text?.toString()?.trim().orEmpty()
+      val description = node.contentDescription?.toString()?.trim().orEmpty()
+      if (text.isNotEmpty()) output.add(text.take(360))
+      if (description.isNotEmpty() && !description.equals(text, ignoreCase = true)) output.add(description.take(360))
     }
     for (index in 0 until node.childCount) {
       val child = node.getChild(index) ?: continue
       try { collectLabels(child, output, depth + 1) } finally { child.recycle() }
-      if (output.size >= 80) return
+      if (output.size >= 240) return
     }
   }
 
