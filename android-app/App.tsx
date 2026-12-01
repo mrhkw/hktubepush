@@ -155,9 +155,9 @@ export default function App() {
       } finally { setBusy(false); }
       return;
     }
-    try { await runAgent(config, agentGoal, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
+    try { await runAgent(config, agentGoal, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }, [], prefs.provider); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
   };
-  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, agentGoal, event => setAgentEvents(current => [...current, event]), [result.approvalGrant]); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
+  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, agentGoal, event => setAgentEvents(current => [...current, event]), [result.approvalGrant], prefs.provider); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
   const toggleBookmark = (messageId: string) => updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === messageId ? { ...message, bookmarked: !message.bookmarked } : message) }));
   const togglePin = (chatId: string) => setChats(current => current.map(chatItem => chatItem.id === chatId ? { ...chatItem, pinned: !chatItem.pinned } : chatItem));
 
