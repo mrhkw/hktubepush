@@ -110,13 +110,20 @@ export const testManualPlugin = async (plugin: ManualPlugin) => {
   return { ok: response.ok, status: response.status, url: url.toString(), body: await responseBody(response) };
 };
 
+export const resolveManualPluginUrl = (path: string, baseUrl: string, allowedHosts: string[] = []) => {
+  const base = assertSafeHttpUrl(baseUrl, allowedHosts);
+  const resolved = new URL(path, base);
+  if (resolved.origin !== base.origin) throw new Error("Manual connector paths must stay on the configured HTTPS origin.");
+  return assertSafeHttpUrl(resolved.toString(), allowedHosts);
+};
+
 export const manualPluginTool = async (input: Record<string, unknown>, plugins: ManualPlugin[] = []) => {
   const pluginId = assertNonEmptyString(input.pluginId, "pluginId", 120);
   const plugin = plugins.find(item => item.id === pluginId && item.enabled !== false);
   if (!plugin) throw new Error(`Manual plugin ${pluginId} is not configured or enabled`);
   const base = assertSafeHttpUrl(assertNonEmptyString(plugin.baseUrl, "plugin.baseUrl", 2_000), plugin.allowedHosts ?? []);
   const path = typeof input.path === "string" ? input.path : "";
-  const url = new URL(path, base);
+  const url = resolveManualPluginUrl(path, base.toString(), plugin.allowedHosts ?? []);
   const method = String(input.method ?? "GET").toUpperCase();
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new Error("Plugin HTTP method is not allowed");
   const response = await fetch(url, { method, headers: pluginHeaders(plugin), body: method === "GET" ? undefined : JSON.stringify(input.body ?? {}), signal: AbortSignal.timeout(15_000) });
