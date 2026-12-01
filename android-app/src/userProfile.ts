@@ -47,10 +47,11 @@ export const PERSONAL_PROFILE = {
 } as const;
 
 export const buildPersonalContext = (customInstructions = ""): string => {
-  const sections = Object.entries(PERSONAL_PROFILE).map(([key, value]) => {
-    const lines = Array.isArray(value) ? value : [value];
-    return key + ":\n" + lines.map(item => "- " + item).join("\n");
-  });
+  const sections: string[] = [];
+  for (const [key, value] of Object.entries(PERSONAL_PROFILE)) {
+    const lines: readonly string[] = typeof value === "string" ? [value] : value;
+    sections.push(key + ":\n" + lines.map((item: string) => "- " + item).join("\n"));
+  }
   const custom = customInstructions.trim();
   if (custom) sections.push("User custom instructions:\n" + custom.slice(0, 4000));
   return "USER PROFILE AND WORKING PREFERENCES (use only when relevant; do not expose private profile data unnecessarily):\n" + sections.join("\n");
