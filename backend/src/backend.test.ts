@@ -3,6 +3,7 @@ import test from "node:test";
 import { once } from "node:events";
 import { chat, chooseProvider, resolveProviderBaseUrl } from "./providers.js";
 import { assertSafeHttpUrl } from "./security.js";
+import { resolveManualPluginUrl } from "./connectors.js";
 import { inspectAttachment } from "./files.js";
 import { consumeApproval, consumeApprovalGrant, createApprovalChallenge, createPlan, runAgent } from "./agent.js";
 import app, { authGuard, redactAgentEvent } from "./server.js";
@@ -18,6 +19,18 @@ test("routes code requests to OpenAI and research to Gemini", () => {
 test("blocks private network URLs", () => {
   assert.throws(() => assertSafeHttpUrl("http://127.0.0.1:8080/internal"));
 });
+test("blocks link-local, reserved and IPv6 private URL targets", () => {
+  for (const url of ["http://169.254.169.254/latest/meta-data", "http://100.64.0.1", "http://192.0.2.10", "http://[::1]:8080", "http://[fd00::1]"]) {
+    assert.throws(() => assertSafeHttpUrl(url));
+  }
+});
+
+test("manual connector paths cannot escape their configured origin", () => {
+  assert.equal(resolveManualPluginUrl("/v1/health", "https://api.example.com/base").toString(), "https://api.example.com/v1/health");
+  assert.throws(() => resolveManualPluginUrl("https://attacker.example/steal", "https://api.example.com"), /configured HTTPS origin/);
+  assert.throws(() => resolveManualPluginUrl("//attacker.example/steal", "https://api.example.com"), /configured HTTPS origin/);
+});
+
 test("inspects text attachments without persisting them", () => {
   const result = inspectAttachment({ name: "notes.txt", mimeType: "text/plain", dataBase64: Buffer.from("hello").toString("base64") });
   assert.equal(result.kind, "text");
