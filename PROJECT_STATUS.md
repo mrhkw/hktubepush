@@ -3,7 +3,7 @@
 Repository: mrhkw/hktubepush  
 Branch: feature/salman-offline-first-agent  
 Product: Android-only personal AI assistant  
-Status: Security hardening and CI improvements are published in commit `8d2fdaec5ee35d55258fdded099aab385a59b995`; GitHub Actions run [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285) is in progress.
+Status: Security hardening and CI improvements are published; GitHub Actions run [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285) passed backend checks/tests and built the debug APK. APK SHA-256: `f85c3ee57d780ba3ae79c254ec7900291e6246348055d4532220aeba3e851a13`.
 
 ## Implemented in this branch
 
@@ -40,7 +40,9 @@ Status: Security hardening and CI improvements are published in commit `8d2fdaec
 - [x] Backend TypeScript check passed and all 13 backend regression tests passed locally after these changes.
 - [x] Android TypeScript check passed locally.
 - [x] Expo Android prebuild completed locally.
-- [ ] Gradle APK build is blocked in this sandbox because no Android SDK is installed/configured (`ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset); no APK was produced.
+- [x] GitHub Actions run 46559490285 passed backend tests and built/uploaded the Android debug APK from implementation commit `8d2fdaec5ee35d55258fdded099aab385a59b995`.
+- [x] Downloaded APK SHA-256 and ZIP integrity verified; artifact retention expires 2026-12-15.
+- [ ] A local Gradle build remains blocked because this sandbox has no Android SDK (`ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset); the successful build was on GitHub-hosted CI.
 - [ ] Physical Android 10 / TECNO KE7 device validation remains unperformed.
 
 ## Safety and platform constraints
@@ -52,7 +54,7 @@ Status: Security hardening and CI improvements are published in commit `8d2fdaec
 
 ## Build policy
 
-The workflow runs on relevant pushes to this feature branch and supports `workflow_dispatch`. The current CI result is pending at [run 46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285). Local Gradle builds require an Android SDK; the sandbox did not have one.
+The workflow runs on relevant pushes to this feature branch and supports `workflow_dispatch`. [Run 46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285) completed successfully. Local Gradle builds require an Android SDK; the sandbox did not have one.
 
 ## Next implementation gates
 
@@ -61,4 +63,4 @@ The workflow runs on relevant pushes to this feature branch and supports `workfl
 3. Implement actual on-screen phone mirror/remote interaction only if Android APIs and service support it; otherwise expose a clear limitation instead of a fake screen.
 4. Add network detection and persistent WorkManager retries for online-only tasks.
 5. Finish icon, splash/loading, app navigation and diagnostics.
-6. Run device tests and publish the authorized debug APK through CI. Produce a release build only after a valid signing configuration is available.
+6. Install and test the debug APK on Android 10 / TECNO KE7. Produce a release build only after a valid signing configuration is available.

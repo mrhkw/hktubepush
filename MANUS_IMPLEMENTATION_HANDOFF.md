@@ -4,15 +4,16 @@ Branch: `feature/salman-offline-first-agent`
 
 ## Latest implementation pass — 2026-12-01
 
-The security-hardening and CI pass is published on top of branch baseline `186d17010d61954c4b0aeb2cab0412127248ca89` as commit `8d2fdaec5ee35d55258fdded099aab385a59b995`. Its GitHub Actions run, [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285), is in progress.
+The security-hardening and CI pass is published on top of branch baseline `186d17010d61954c4b0aeb2cab0412127248ca89` as commit `8d2fdaec5ee35d55258fdded099aab385a59b995`. Its GitHub Actions run, [46559490285](https://github.com/mrhkw/hktubepush/actions/runs/46559490285), completed successfully. A documentation-only follow-up is branch head `921fce0547320af4c8482916aebf98d1ed422a5e`.
 
 - Local AI Offline now blocks backend chat, agent and attachment-inspection requests rather than implying that cloud requests are offline.
 - New provider credentials use SecureStore only. Legacy plaintext AsyncStorage entries are migrated when secure storage works and then removed; storage failure is surfaced instead of silently falling back to plaintext.
 - Android backend transport and provider endpoints require HTTPS. Backend `/v1` routes fail closed without the shared secret. Caller-selected provider URLs cannot receive server-configured provider keys; Gemini keys are sent in a header rather than the URL.
 - Agent approvals and direct GitHub commit approvals use single-use grants bound to the exact approved payload; replay/tampering has regression coverage.
 - Direct GitHub workspace commits now show a confirmation naming the repository, branch, and file before consuming the grant and writing.
-- Local checks: backend typecheck passed, all 13 backend tests passed, Android typecheck passed, and Expo Android prebuild passed. Gradle could not run because this sandbox has no Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT` are unset); no APK was produced locally.
-- Android dependency audit still reports 13 issues (11 moderate, 2 high). A forced npm fix was not applied because its proposed resolution downgrades Expo across a major SDK version. The updated GitHub Actions workflow checks backend tests, installs Android API 36/build tools 36, builds a debug APK, and uploads checksum/build metadata; its result is pending in run `46559490285`.
+- Local checks: backend typecheck passed, all 13 backend tests passed, Android typecheck passed, and Expo Android prebuild passed. GitHub-hosted CI ran the backend tests and assembled the installable debug APK. Local Gradle remains blocked because this sandbox has no Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT` are unset).
+- CI artifact SHA-256: `f85c3ee57d780ba3ae79c254ec7900291e6246348055d4532220aeba3e851a13` (109,967,437 bytes); the downloaded APK's checksum and ZIP integrity were verified. The GitHub artifact expires 2026-12-15.
+- Android dependency audit still reports 13 issues (11 moderate, 2 high). A forced npm fix was not applied because its proposed resolution downgrades Expo across a major SDK version. GitHub Actions emitted non-blocking notices that some action versions target Node.js 20 and `setup-java@v4` is deprecated.
 - Physical Android 10 / TECNO KE7 validation, release signing and production deployment have not been performed.
 
 ## Work already committed by ChatGPT
@@ -20,7 +21,7 @@ The security-hardening and CI pass is published on top of branch baseline `186d1
 - Added a six-mode horizontal selector to the Android chat home screen, with honest setup/limitation text per mode.
 - Existing chat, task/agent, GitHub workspace, connectors, settings, chat history and suggestions were preserved.
 - The mode preference is stored with the existing preferences and survives app restarts.
-- APK CI succeeded on earlier commits; the latest pre-hardening run was `edc5bf24bb455e7d893154ca9a587e613da6975d`. A CI result for this implementation pass is still pending.
+- APK CI succeeded on earlier commits; the latest pre-hardening run was `edc5bf24bb455e7d893154ca9a587e613da6975d`. The implementation pass also succeeded in run `46559490285`.
 
 ## Critical remaining work — do not mark complete without implementation and tests
 
