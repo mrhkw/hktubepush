@@ -51,3 +51,9 @@ export const safeEqual = (left: string, right: string) => {
   const b = Buffer.from(right);
   return a.length === b.length && timingSafeEqual(a, b);
 };
+
+export const assertSafeHttpsUrl = (raw: string, allowlist: string[] = []): URL => {
+  const url = assertSafeHttpUrl(raw, allowlist);
+  if (url.protocol !== "https:") throw new Error("External connectors require HTTPS.");
+  return url;
+};
