@@ -15,7 +15,7 @@ const SECRET_KEYS: Record<keyof SecretState, string> = { openai: "OPENAI_API_KEY
 export const defaultPreferences: Preferences = { mode: "local", backendUrl: "", provider: "groq", persona: "General Assistant", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "llama-3.3-70b-versatile" } };
 const mergePreferences = (value: Partial<Preferences>): Preferences => ({ ...defaultPreferences, ...value, models: { ...defaultPreferences.models, ...(value.models ?? {}) }, webhookAllowlist: Array.isArray(value.webhookAllowlist) ? value.webhookAllowlist : defaultPreferences.webhookAllowlist });
 export const loadPreferences = async (): Promise<Preferences> => { try { const value = await AsyncStorage.getItem(PREFS); return value ? mergePreferences(JSON.parse(value)) : defaultPreferences; } catch { return defaultPreferences; } };
-export const savePreferences = async (value: Preferences) => { await AsyncStorage.setItem(PREFS, JSON.stringify(mergePreferences(value))); };
+export const savePreferences = async (value: Preferences) => { const encoded = JSON.stringify(mergePreferences(value)); await AsyncStorage.setItem(PREFS, encoded); if (await AsyncStorage.getItem(PREFS) !== encoded) throw new Error("Settings could not be verified after saving. Please try again."); };
 export const loadChats = async (): Promise<Chat[]> => { try { const value = await AsyncStorage.getItem(CHATS); return value ? JSON.parse(value) : []; } catch { return []; } };
 export const saveChats = (value: Chat[]) => AsyncStorage.setItem(CHATS, JSON.stringify(value.slice(0, 100)));
 export const loadPhoneTaskEvents = async (): Promise<AgentEvent[]> => { try { const value = await AsyncStorage.getItem(PHONE_TASK_EVENTS); return value ? JSON.parse(value) as AgentEvent[] : []; } catch { return []; } };
@@ -70,7 +70,7 @@ const writeProtectedBatch = async (values: Record<string, string | null>): Promi
   if (await checkSecureStore()) {
     try {
       for (const [key, value] of Object.entries(values)) {
-        if (value) await SecureStore.setItemAsync(key, value);
+        if (value) await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
         else await SecureStore.deleteItemAsync(key);
       }
       await removeFallbackKeys(keys);
@@ -110,6 +110,7 @@ export const saveSecrets = async (secrets: SecretState): Promise<SaveSecretsResu
   const values: Record<string, string | null> = {};
   for (const key of keys) values[`${SECRET_PREFIX}${SECRET_KEYS[key]}`] = secrets[key].trim() || null;
   const storage = await writeProtectedBatch(values);
+  for (const [key, expected] of Object.entries(values)) if ((expected ?? "") !== (await readProtected(key) ?? "")) throw new Error("Credentials could not be verified after saving. Please try again.");
   return storage === "secure"
     ? { storage }
     : { storage, warning: "Android SecureStore is unavailable on this device. Credentials were saved in app storage with reduced protection. Enable a screen lock, then save again to restore secure storage." };

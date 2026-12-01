@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { githubTool, manualPluginTool, mcpTool, webFetch, webSearch, webhookTool } from "./connectors.js";
 import { chat } from "./providers.js";
@@ -9,7 +8,7 @@ const approvals = new Map<string, { request: ApprovalRequest; token: string; exp
 const writeOperations = new Set(["commit_file", "create_branch", "create_pull_request"]);
 
 const inputString = (value: unknown) => typeof value === "string" ? value : "";
-const stepId = (goal: string, index: number) => createHash("sha256").update(`${goal.trim().toLowerCase()}::${index}`).digest("hex").slice(0, 24);
+const stepId = (_goal: string, index: number) => `step-${index + 1}`;
 const connectorWords = /plugin|custom api|rest api|external api|manual connector|google|gmail|drive|docs|sheets|calendar|youtube|github|gitlab|bitbucket|vercel|supabase|slack|discord|outlook|teams|notion|linear|jira|trello|dropbox|onedrive|figma|stripe|shopify|airtable|zapier|mcp/;
 const matchingPlugin = (goal: string, plugins: AgentRequest["manualPlugins"] = []) => {
   const lower = goal.toLowerCase();
@@ -66,33 +65,33 @@ const approvalFor = (step: PlanStep) => {
 
 export async function* runAgent(request: AgentRequest): AsyncGenerator<AgentEvent> {
   const steps = createPlan(request.goal, request.manualPlugins);
-  yield { type: "plan", data: steps };
+  yield { type: "plan", status: "planning", data: steps };
   const approved = new Set(request.approvedActionIds ?? []);
   const observations: unknown[] = [];
   for (const step of steps) {
-    yield { type: "step_started", stepId: step.id, data: { title: step.title, description: step.description } };
+    yield { type: "step_started", status: "executing", stepId: step.id, data: { title: step.title, description: step.description } };
     if (stepRequiresApproval(step) && !approved.has(step.id)) {
       const approval = approvalFor(step);
-      yield { type: "approval_required", stepId: step.id, data: { ...approval.request, approvalToken: approval.token } };
+      yield { type: "approval_required", status: "waiting_approval", stepId: step.id, data: { ...approval.request, approvalToken: approval.token } };
       return;
     }
     try {
       const result = await executeTool(step, request);
       observations.push({ step: step.title, result });
-      yield { type: "step_completed", stepId: step.id, data: result };
+      yield { type: "step_completed", status: "succeeded", stepId: step.id, data: result };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Tool execution failed";
-      yield { type: "error", stepId: step.id, data: message };
+      yield { type: "error", status: "failed", stepId: step.id, data: message };
       return;
     }
   }
   try {
     const summary = await chat({ credentials: request.credentials, provider: request.provider, taskType: "agent", systemPrompt: "You are a careful agent summarizer. Summarize only the supplied observations; clearly label unknowns and never claim an action succeeded without evidence.", messages: [{ role: "user", content: `Goal: ${request.goal}\nObservations:\n${JSON.stringify(observations).slice(0, 50_000)}` }] });
-    yield { type: "message", data: summary.text };
+    yield { type: "message", status: "completed", data: summary.text };
   } catch (error) {
-    yield { type: "message", data: `Completed available steps. Summary provider unavailable: ${error instanceof Error ? error.message : "unknown error"}` };
+    yield { type: "message", status: "completed", data: `Completed available steps. Summary provider unavailable: ${error instanceof Error ? error.message : "unknown error"}` };
   }
-  yield { type: "done", data: { completedSteps: observations.length } };
+  yield { type: "done", status: "completed", data: { completedSteps: observations.length } };
 }
 
 export const consumeApproval = (approvalId: string, token: string) => {

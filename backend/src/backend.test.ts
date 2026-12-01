@@ -30,3 +30,7 @@ test("keeps plan step IDs stable for approval resumption", () => {
   const second = createPlan("Use GitHub to create a pull request");
   assert.deepEqual(first.map(step => step.id), second.map(step => step.id));
 });
+test("uses stable sequential step IDs", () => {
+  const plan = createPlan("research the latest Android security news");
+  assert.deepEqual(plan.map(step => step.id), plan.map((_, index) => `step-${index + 1}`));
+});

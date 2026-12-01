@@ -2,7 +2,7 @@ export type Provider = "openai" | "gemini" | "groq";
 export type Attachment = { name: string; mimeType: string; dataBase64: string; sizeBytes: number };
 export type Credentials = Partial<Record<Provider, { apiKey: string; model?: string }>>;
 export type ChatMessage = { role: "user" | "assistant"; content: string };
-export type AgentEvent = { type: string; stepId?: string; data?: any };
+export type AgentEvent = { type: string; status?: "planning" | "executing" | "waiting_approval" | "succeeded" | "failed" | "completed"; stepId?: string; data?: any };
 export type ManualPlugin = { id: string; name: string; baseUrl: string; auth: "none" | "bearer" | "api_key" | "basic"; secret?: string; headerName?: string; username?: string; password?: string; allowedHosts?: string[]; enabled?: boolean };
 
 export type AgentConfig = {

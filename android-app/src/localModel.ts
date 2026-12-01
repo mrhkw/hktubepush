@@ -6,6 +6,7 @@ const MODEL_BYTES = 639_446_688;
 const MODEL_URL = `https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/${MODEL_FILE}`;
 const MODEL_DIR = `${FileSystem.documentDirectory ?? ""}models/`;
 let context: LlamaContext | undefined;
+let activeDownload: FileSystem.DownloadResumable | undefined;
 
 export type DownloadProgress = { written: number; total: number; fraction: number };
 export const localModelPath = () => `${MODEL_DIR}${MODEL_FILE}`;
@@ -24,7 +25,9 @@ export const downloadLocalModel = async (onProgress: (progress: DownloadProgress
     const total = data.totalBytesExpectedToWrite > 0 ? data.totalBytesExpectedToWrite : MODEL_BYTES;
     onProgress({ written: data.totalBytesWritten, total, fraction: Math.max(0, Math.min(1, data.totalBytesWritten / total)) });
   });
+  activeDownload = task;
   const result = await task.downloadAsync();
+  activeDownload = undefined;
   if (!result) throw new Error("Model download did not complete");
   const finalInfo = await FileSystem.getInfoAsync(localModelPath());
   if (!finalInfo.exists || finalInfo.size !== MODEL_BYTES) {
@@ -33,6 +36,10 @@ export const downloadLocalModel = async (onProgress: (progress: DownloadProgress
   }
   return localModelPath();
 };
+export const pauseLocalModelDownload = async () => { if (activeDownload) await activeDownload.pauseAsync(); };
+export const resumeLocalModelDownload = async () => { if (activeDownload) await activeDownload.resumeAsync(); };
+export const cancelLocalModelDownload = async () => { if (activeDownload) { await activeDownload.cancelAsync(); activeDownload = undefined; } };
+export const deleteLocalModel = async () => { await releaseLocalModel(); await FileSystem.deleteAsync(localModelPath(), { idempotent: true }); };
 
 export const loadLocalModel = async () => {
   if (context) return context;
