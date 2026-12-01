@@ -37,7 +37,7 @@ Set credentials only as backend environment secrets. No real API keys are commit
 - [x] Expo native-module autolinking for an Android Accessibility service with bounded app-launch, visible-label tap, focused non-password text input, scroll and Back actions.
 - [x] Explicit in-app approval before every model-selected tap/text entry; exact tap label and foreground app are rechecked after approval, and local agent steps are bounded and shown in the app.
 - [x] Private on-device file/media shelf with bounded import size/count and delete action; its runtime behavior still needs a device test.
-- [x] Gmail-first-email task preset; Accessibility snapshots now retain more visible text/content descriptions, and read-only requests block typing and taps on common data-changing controls.
+- [x] Gmail-first-email task preset; Accessibility snapshots now retain more visible text/content descriptions, and read-only requests block typing and taps on common data-changing controls. Opening an unread Gmail message can still mark it read automatically.
 - [x] Local task prompt treats email/webpage content as untrusted data; task context remains bounded before being sent to the on-device model.
 - [x] `npm run typecheck` and Expo Android prebuild pass in the development checkout.
 - [x] Updated GitHub Actions APK build, artifact download and ZIP integrity verification pass (run `46554895510`, commit `22c48f9`; APK SHA-256 `e991801c9d540c57367a921967e37ee41de7cdda6c7b63b95e6985b6f502537f`; generated debug signing is for test installs, not Play Store release signing).
