@@ -51,16 +51,46 @@ export default function App() {
   const config = useMemo<AgentConfig>(() => ({ baseUrl: prefs.backendUrl, backendSecret: secrets.backendSecret || undefined, credentials: credentialsFromSecrets(secrets, prefs.models), githubToken: secrets.github || undefined, webhookAllowlist: prefs.webhookAllowlist, manualPlugins: plugins }), [prefs, secrets, plugins]);
   const saveSettings = async (nextPrefs: Preferences, nextSecrets: SecretState) => {
     setSettingsStatus(undefined);
-    try { await saveSecrets(nextSecrets); await savePreferences(nextPrefs); setPrefs(nextPrefs); setSecrets(nextSecrets); setSettingsStatus({ kind: "success", message: "Saved in Android secure storage." }); }
-    catch (error) { setSettingsStatus({ kind: "error", message: error instanceof Error ? error.message : "Could not save settings." }); }
+    try {
+      await savePreferences(nextPrefs);
+      setPrefs(nextPrefs);
+    } catch (error) {
+      setSettingsStatus({ kind: "error", message: error instanceof Error ? `Preferences could not be saved: ${error.message}` : "Preferences could not be saved." });
+      return;
+    }
+    try {
+      await saveSecrets(nextSecrets);
+      setSecrets(nextSecrets);
+      setSettingsStatus({ kind: "success", message: "Preferences and credentials saved. Credentials are protected by Android SecureStore." });
+    } catch (error) {
+      setSettingsStatus({ kind: "error", message: `Non-secret preferences were saved, but credentials were NOT saved. ${error instanceof Error ? error.message : "Secure credential storage failed."}` });
+    }
   };
   const loadWorkspaceRepos = async () => { setWorkspaceStatus("Loading repositories…"); try { const repos = await githubRepositories(config); setWorkspaceRepos(repos); setWorkspaceStatus(repos.length ? "Select a repository to browse its files." : "No repositories returned by GitHub."); } catch (error) { setWorkspaceStatus(error instanceof Error ? error.message : "Could not load repositories."); } };
   const loadWorkspaceTree = async (repo: GithubRepository) => { const [owner, name] = repo.full_name.split("/"); setWorkspaceRepo(repo); setWorkspaceBranch(repo.default_branch ?? "main"); setWorkspaceStatus("Loading repository files…"); try { const result = await githubTree(config, { owner, repo: name, branch: repo.default_branch ?? "main" }); setWorkspaceTree(result.tree.filter(entry => entry.type === "blob").slice(0, 300)); setWorkspaceStatus("Choose a file to inspect or edit."); } catch (error) { setWorkspaceStatus(error instanceof Error ? error.message : "Could not load repository files."); } };
   const openWorkspaceFile = async (path: string) => { if (!workspaceRepo) return; const [owner, name] = workspaceRepo.full_name.split("/"); setWorkspacePath(path); setWorkspaceStatus("Reading file…"); try { const result = await githubFile(config, { owner, repo: name, path, branch: workspaceBranch }); setWorkspaceContent(result.content); setWorkspaceStatus(`Loaded ${path}. Changes are local until you press Commit.`); } catch (error) { setWorkspaceStatus(error instanceof Error ? error.message : "Could not read file."); } };
   const commitWorkspaceFileNow = async (owner: string, name: string, path: string, branch: string, content: string) => { const payload = { owner, repo: name, path, branch, content, message: `Update ${path} from HkTube Agent` }; setWorkspaceStatus("Preparing the confirmed GitHub commit…"); try { const challenge = await prepareGithubCommit(config, payload); const grant = await approveAgentAction(config, challenge.approvalId, challenge.approvalToken); setWorkspaceStatus("Committing approved changes to GitHub…"); await githubCommitFile(config, { ...payload, approvalId: challenge.approvalId, approvalGrant: grant.approvalGrant }); setWorkspaceStatus(`Committed ${path} to ${branch}.`); } catch (error) { setWorkspaceStatus(error instanceof Error ? error.message : "Could not commit file."); } };
   const commitWorkspaceFile = () => { if (!workspaceRepo || !workspacePath) return; const [owner, name] = workspaceRepo.full_name.split("/"); Alert.alert("Confirm GitHub commit", `Create a commit in ${owner}/${name}, branch ${workspaceBranch}, file ${workspacePath}? Review the editor contents before continuing.`, [{ text: "Cancel", style: "cancel" }, { text: "Commit", onPress: () => { void commitWorkspaceFileNow(owner, name, workspacePath, workspaceBranch, workspaceContent); } }]); };
-  const savePlugin = async (plugin: ManualPlugin) => { const next = [...plugins.filter(item => item.id !== plugin.id), plugin]; await saveManualPlugins(next); setPlugins(next); setPluginStatus(`${plugin.name} saved securely on this device.`); };
-  const removePlugin = async (id: string) => { const next = plugins.filter(plugin => plugin.id !== id); await saveManualPlugins(next); setPlugins(next); setPluginStatus("Connector removed."); };
+  const savePlugin = async (plugin: ManualPlugin) => {
+    const next = [...plugins.filter(item => item.id !== plugin.id), plugin];
+    try {
+      await saveManualPlugins(next);
+      setPlugins(next);
+      setPluginStatus(`${plugin.name} saved on this device. Any credential is stored separately in Android SecureStore.`);
+    } catch (error) {
+      setPluginStatus(error instanceof Error ? error.message : "Connector could not be saved.");
+    }
+  };
+  const removePlugin = async (id: string) => {
+    const next = plugins.filter(plugin => plugin.id !== id);
+    try {
+      await saveManualPlugins(next);
+      setPlugins(next);
+      setPluginStatus("Connector removed from this device.");
+    } catch (error) {
+      setPluginStatus(error instanceof Error ? error.message : "Connector could not be removed.");
+    }
+  };
   const testPlugin = async (plugin: ManualPlugin) => { setPluginStatus(`Testing ${plugin.name}…`); try { const result = await testManualPlugin(config, plugin); setPluginStatus(result.ok ? `${plugin.name} responded successfully (${result.status}).` : `${plugin.name} responded with HTTP ${result.status}.`); } catch (error) { setPluginStatus(error instanceof Error ? error.message : "Connector test failed."); } };
   const activeChat = chats.find(chatItem => chatItem.id === activeChatId);
   const updateChat = (updater: (chatItem: Chat) => Chat) => setChats(current => current.map(chatItem => chatItem.id === activeChatId ? updater(chatItem) : chatItem));
@@ -198,7 +228,8 @@ function ConnectorsScreen({ plugins, status, onSave, onRemove, onTest }: { plugi
 function SettingsScreen({ prefs, secrets, status, onSave }: { prefs: Preferences; secrets: SecretState; status?: { kind: "success" | "error"; message: string }; onSave: (prefs: Preferences, secrets: SecretState) => Promise<void> }) {
   const [draftPrefs, setDraftPrefs] = useState(prefs);
   const [draftSecrets, setDraftSecrets] = useState(secrets);
-  useEffect(() => { setDraftPrefs(prefs); setDraftSecrets(secrets); }, [prefs, secrets]);
+  useEffect(() => { setDraftPrefs(prefs); }, [prefs]);
+  useEffect(() => { setDraftSecrets(secrets); }, [secrets]);
   const setSecret = (key: keyof SecretState, value: string) => setDraftSecrets(current => ({ ...current, [key]: value }));
   return <ScrollView contentContainerStyle={styles.settings} keyboardShouldPersistTaps="handled"><Text style={styles.title}>Settings & Connectors</Text><Text style={styles.muted}>Credentials are stored in Android secure storage. When you use online features, the relevant keys are sent to the HTTPS backend URL you configure; use only a backend you trust.</Text><Text style={styles.label}>Backend URL</Text><TextInput style={styles.textField} value={draftPrefs.backendUrl} onChangeText={backendUrl => setDraftPrefs(current => ({ ...current, backendUrl }))} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://your-backend.example.com" placeholderTextColor={colors.muted} /><Text style={styles.label}>Backend auth secret (required by this server)</Text><TextInput style={styles.textField} value={draftSecrets.backendSecret} onChangeText={value => setSecret("backendSecret", value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="x-agent-secret" placeholderTextColor={colors.muted} /><Text style={styles.section}>Provider API keys and models</Text>{(["openai", "gemini", "groq"] as const).map(key => <View key={key}><Text style={styles.label}>{key.toUpperCase()} API key</Text><TextInput style={styles.textField} value={draftSecrets[key]} onChangeText={value => setSecret(key, value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder={`Paste ${key} key`} placeholderTextColor={colors.muted} /><Text style={styles.label}>{key.toUpperCase()} model</Text><TextInput style={styles.textField} value={draftPrefs.models[key]} onChangeText={value => setDraftPrefs(current => ({ ...current, models: { ...current.models, [key]: value } }))} autoCapitalize="none" autoCorrect={false} placeholder="Provider model id" placeholderTextColor={colors.muted} /></View>)}<Text style={styles.section}>GitHub connector</Text><Text style={styles.label}>GitHub token</Text><TextInput style={styles.textField} value={draftSecrets.github} onChangeText={value => setSecret("github", value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Paste GitHub token" placeholderTextColor={colors.muted} /><Text style={styles.label}>Webhook/MCP allowlist (comma separated hosts)</Text><TextInput style={styles.textField} value={draftPrefs.webhookAllowlist.join(", ")} onChangeText={value => setDraftPrefs(current => ({ ...current, webhookAllowlist: value.split(",").map(item => item.trim()).filter(Boolean) }))} autoCapitalize="none" autoCorrect={false} placeholder="api.example.com" placeholderTextColor={colors.muted} /><Text style={styles.muted}>Only allowlisted HTTPS hosts can receive outbound connector writes.</Text><Pressable style={styles.primaryButtonWide} onPress={() => void onSave(draftPrefs, draftSecrets)}><Text style={styles.buttonText}>Save settings securely</Text></Pressable>{status && <Text style={[styles.saveStatus, { color: status.kind === "success" ? colors.green : colors.danger }]}>{status.message}</Text>}</ScrollView>;
 }
