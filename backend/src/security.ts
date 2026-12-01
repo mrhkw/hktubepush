@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { URL } from "node:url";
 
 export const redactSecrets = (value: unknown): unknown => {
@@ -8,9 +9,28 @@ export const redactSecrets = (value: unknown): unknown => {
   return value;
 };
 
-const privateIp = (hostname: string) => {
-  const lower = hostname.toLowerCase();
-  return lower === "localhost" || lower === "::1" || lower.startsWith("127.") || lower.startsWith("10.") || lower.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(lower) || lower.endsWith(".local");
+const privateIp = (hostname: string): boolean => {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (isIP(lower) === 4) {
+    const octets = lower.split(".").map(Number);
+    const [a, b] = octets;
+    return a === 0 || a === 10 || a === 127 || a >= 224 || a === 169 && b === 254
+      || a === 172 && b >= 16 && b <= 31
+      || a === 192 && (b === 168 || b === 0 && [0, 2].includes(octets[2] ?? -1))
+      || a === 100 && b >= 64 && b <= 127
+      || a === 198 && (b === 18 || b === 19 || b === 51 && octets[2] === 100)
+      || a === 203 && b === 0 && octets[2] === 113
+      || a >= 240;
+  }
+  if (isIP(lower) === 6) {
+    return lower === "::" || lower === "::1" || lower.startsWith("::ffff:")
+      || lower.startsWith("fc") || lower.startsWith("fd")
+      || /^fe[89ab]/.test(lower) || lower.startsWith("ff")
+      || lower.startsWith("2001:0") || lower.startsWith("2002:")
+      || lower.startsWith("64:ff9b:");
+  }
+  return lower === "localhost" || lower.endsWith(".localhost") || lower.endsWith(".local")
+    || lower.endsWith(".internal") || lower.endsWith(".test");
 };
 
 export const assertSafeHttpUrl = (raw: string, allowlist: string[] = []): URL => {
