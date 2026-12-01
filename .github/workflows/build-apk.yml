@@ -53,16 +53,24 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Assemble release APK
+      - name: Configure deterministic Android build
         run: |
+          # Java 17 is installed by this workflow; Foojay auto-provisioning is unnecessary
+          # and pulls an unrelated resolver dependency that can make builds fail.
+          sed -i '/foojay-resolver-convention/d' android/settings.gradle
           chmod +x android/gradlew
+
+      - name: Assemble release APK and AAB
+        run: |
           cd android
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: Upload downloadable APK
         uses: actions/upload-artifact@v4
         with:
-          name: hktube-agent-android-apk-${{ github.sha }}
-          path: android-app/android/app/build/outputs/apk/release/app-release.apk
+          name: hktube-agent-android-release-${{ github.sha }}
+          path: |
+            android-app/android/app/build/outputs/apk/release/app-release.apk
+            android-app/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
