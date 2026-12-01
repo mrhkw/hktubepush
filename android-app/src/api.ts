@@ -49,7 +49,110 @@ const parseSse = (lineBuffer: string, onEvent: (event: any) => void) => {
   return remainder;
 };
 
+const streamDirectProviderChat = async (config: AgentConfig, input: { messages: ChatMessage[]; provider: Provider; systemPrompt?: string; attachments?: Attachment[] }, onEvent: (event: any) => void) => {
+  const credential = config.credentials[input.provider];
+  if (!credential?.apiKey) throw new Error(`No ${input.provider.toUpperCase()} API key is saved. Open Settings and save the provider key in Android SecureStore.`);
+  const model = credential.model?.trim();
+  let endpoint = "";
+  let headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
+  let body: Record<string, unknown>;
+  if (input.provider === "gemini") {
+    const contents = input.messages.map(message => ({
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }]
+    }));
+    if (input.attachments?.length) {
+      const lastUser = [...contents].reverse().find(message => message.role === "user");
+      if (lastUser) lastUser.parts.push(...input.attachments.map(file => ({ inline_data: { mime_type: file.mimeType, data: file.dataBase64 } })));
+    }
+    endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || "gemini-2.0-flash")}:streamGenerateContent?alt=sse`;
+    headers["x-goog-api-key"] = credential.apiKey;
+    body = {
+      ...(input.systemPrompt ? { systemInstruction: { parts: [{ text: input.systemPrompt }] } } : {}),
+      contents,
+      generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+    };
+  } else {
+    const messages: Array<Record<string, unknown>> = [
+      ...(input.systemPrompt ? [{ role: "system", content: input.systemPrompt }] : []),
+      ...input.messages.map(message => ({ role: message.role, content: message.content }))
+    ];
+    if (input.attachments?.length) {
+      const images = input.attachments.filter(file => file.mimeType.startsWith("image/"));
+      if (images.length && input.provider === "groq") throw new Error("The selected Groq model may not support image input. Select Gemini or an OpenAI vision-capable model for image analysis.");
+      if (images.length) {
+        const lastUser = [...messages].reverse().find(message => message.role === "user");
+        if (lastUser) lastUser.content = [
+          { type: "text", text: String(lastUser.content ?? "") },
+          ...images.map(file => ({ type: "image_url", image_url: { url: `data:${file.mimeType};base64,${file.dataBase64}` } }))
+        ];
+      }
+      const unsupported = input.attachments.filter(file => !file.mimeType.startsWith("image/"));
+      if (unsupported.length) {
+        const lastUser = [...messages].reverse().find(message => message.role === "user");
+        if (lastUser) lastUser.content = `${String(lastUser.content ?? "")}\n\nFiles not transmitted by this provider route: ${unsupported.map(file => file.name).join(", ")}`;
+      }
+    }
+    const base = input.provider === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1";
+    endpoint = `${base}/chat/completions`;
+    headers.authorization = `Bearer ${credential.apiKey}`;
+    body = { model: model || (input.provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile"), messages, temperature: 0.2, max_tokens: 4096, stream: true };
+  }
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(`Could not reach ${input.provider.toUpperCase()}. Check the internet connection and provider availability.`);
+  }
+  if (!response.ok) throw new Error(`${input.provider.toUpperCase()} request failed (HTTP ${response.status}). Check the saved key, model name, and provider quota.`);
+  onEvent({ type: "provider", provider: input.provider, model: model || (input.provider === "gemini" ? "gemini-2.0-flash" : input.provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile") });
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const json = await response.json() as any;
+    const text = input.provider === "gemini"
+      ? json.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? "").join("") ?? ""
+      : json.choices?.[0]?.message?.content ?? "";
+    if (text) onEvent({ type: "token", text });
+    onEvent({ type: "done" });
+    return;
+  }
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const consume = (chunk: string) => {
+    const blocks = chunk.split(/\r?\n\r?\n/);
+    const remainder = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const dataLine = block.split(/\r?\n/).find(line => line.startsWith("data:"));
+      if (!dataLine) continue;
+      const raw = dataLine.slice(5).trim();
+      if (!raw || raw === "[DONE]") continue;
+      try {
+        const json = JSON.parse(raw) as any;
+        const text = input.provider === "gemini"
+          ? json.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? "").join("") ?? ""
+          : json.choices?.[0]?.delta?.content ?? "";
+        if (text) onEvent({ type: "token", text });
+      } catch {
+        onEvent({ type: "error", error: "The provider returned an unreadable streaming event." });
+      }
+    }
+    return remainder;
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer = consume(buffer + decoder.decode(value, { stream: true }));
+    }
+    if (buffer.trim()) consume(`${buffer}\n\n`);
+    onEvent({ type: "done" });
+  } finally {
+    reader.releaseLock();
+  }
+};
+
 export const streamChat = async (config: AgentConfig, input: { messages: ChatMessage[]; provider: Provider; systemPrompt?: string; attachments?: Attachment[] }, onEvent: (event: any) => void) => {
+  if (!config.baseUrl.trim()) return streamDirectProviderChat(config, input, onEvent);
   const baseUrl = requireBaseUrl(config.baseUrl);
   let response: Response;
   try { response = await fetch(`${baseUrl}/v1/chat/stream`, { method: "POST", headers: headers(config), body: JSON.stringify({ ...input, stream: true, credentials: config.credentials, taskType: input.attachments?.length ? "multimodal" : "chat" }) }); }
