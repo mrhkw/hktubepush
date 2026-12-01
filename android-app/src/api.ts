@@ -67,11 +67,11 @@ export const streamChat = async (config: AgentConfig, input: { messages: ChatMes
   if (buffer.trim()) parseSse(`${buffer}\n\n`, onEvent);
 };
 
-export const planAgent = (config: AgentConfig, goal: string) => request<{ steps: any[] }>(config, "/v1/agent/plan", { goal });
+export const planAgent = (config: AgentConfig, goal: string) => request<{ steps: any[]; planner?: string; note?: string }>(config, "/v1/agent/plan", { goal, credentials: config.credentials, provider: "auto", manualPlugins: config.manualPlugins });
 export const runAgent = async (config: AgentConfig, goal: string, onEvent: (event: AgentEvent) => void, approvalGrants: string[] = []) => {
   const baseUrl = requireBaseUrl(config.baseUrl);
   let response: Response;
-  try { response = await fetch(`${baseUrl}/v1/agent/run`, { method: "POST", headers: headers(config), body: JSON.stringify({ goal, credentials: config.credentials, githubToken: config.githubToken, webhookAllowlist: config.webhookAllowlist, manualPlugins: config.manualPlugins, approvalGrants, taskType: "agent" }) }); }
+  try { response = await fetch(`${baseUrl}/v1/agent/run`, { method: "POST", headers: headers(config), body: JSON.stringify({ goal, credentials: config.credentials, provider: "auto", githubToken: config.githubToken, webhookAllowlist: config.webhookAllowlist, manualPlugins: config.manualPlugins, approvalGrants, taskType: "agent" }) }); }
   catch { throw new Error(`Could not reach the backend at ${baseUrl}. Check the URL, HTTPS certificate, and network connection.`); }
   if (!response.ok) throw new Error(`Agent request failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
   const reader = response.body?.getReader();
