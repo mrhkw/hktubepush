@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { once } from "node:events";
 import { chat, chooseProvider, resolveProviderBaseUrl } from "./providers.js";
-import { assertSafeHttpUrl } from "./security.js";
+import { assertSafeHttpsUrl, assertSafeHttpUrl } from "./security.js";
 import { resolveManualPluginUrl } from "./connectors.js";
 import { inspectAttachment } from "./files.js";
 import { consumeApproval, consumeApprovalGrant, createApprovalChallenge, createPlan, runAgent } from "./agent.js";
@@ -23,6 +23,11 @@ test("blocks link-local, reserved and IPv6 private URL targets", () => {
   for (const url of ["http://169.254.169.254/latest/meta-data", "http://100.64.0.1", "http://192.0.2.10", "http://[::1]:8080", "http://[fd00::1]"]) {
     assert.throws(() => assertSafeHttpUrl(url));
   }
+});
+
+test("requires HTTPS and a non-empty allowlist for outbound integrations", () => {
+  assert.throws(() => assertSafeHttpsUrl("http://api.example.com"));
+  assert.throws(() => assertSafeHttpsUrl("https://api.example.com", ["trusted.example.com"]), /allowlist/);
 });
 
 test("manual connector paths cannot escape their configured origin", () => {
