@@ -7,15 +7,15 @@ const allowedActions = new Set<LocalAction["action"]>(["launch_app", "tap_text",
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 const parseAction = (raw: string): LocalAction => {
-  const clean = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
-  const match = clean.match(/\\{[\\s\\S]*\\}/);
+  const clean = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
+  const match = clean.match(/\{[\s\S]*\}/);
   if (!match) throw new Error("Offline model did not return a readable action. Try a shorter, more specific task.");
   const value = JSON.parse(match[0]) as Record<string, unknown>;
   if (typeof value.action !== "string" || !allowedActions.has(value.action as LocalAction["action"])) throw new Error("Offline model requested an unsupported phone action; nothing was executed.");
   return { action: value.action as LocalAction["action"], target: typeof value.target === "string" ? value.target.slice(0, 1000) : undefined, message: typeof value.message === "string" ? value.message.slice(0, 1000) : undefined };
 };
 
-const normalizeLabel = (value: string) => value.trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+const normalizeLabel = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
 /**
  * Default to read-only. A task may enter write-capable mode only when the
@@ -23,13 +23,12 @@ const normalizeLabel = (value: string) => value.trim().replace(/\\s+/g, " ").toL
  * removed first, so "read this email; do not reply" remains read-only.
  */
 export const isReadOnlyPhoneTask = (goal: string) => {
-  const activeInstructions = goal.replace(/\\b(?:do not|don't|never|without|no)\\b[^.!?]*(?:[.!?]|$)/gi, " ");
-  const explicitMutation = /\\b(send|reply|forward|compose|write|type|enter|fill|edit|update|change|create|save|delete|remove|archive|trash|move|mark as read|mark as unread|mark important|star|unstar|label|submit|publish|post|comment|like|follow|subscribe|unsubscribe|block|snooze|mute|report spam|purchase|buy|pay)\\b/i;
+  const activeInstructions = goal.replace(/\b(?:do not|don't|never|without|no)\b[^.!?]*(?:[.!?]|$)/gi, " ");
+  const explicitMutation = /\b(send|reply|forward|compose|write|type|enter|fill|edit|update|change|create|save|delete|remove|archive|trash|move|mark as read|mark as unread|mark important|star|unstar|label|submit|publish|post|comment|like|follow|subscribe|unsubscribe|block|snooze|mute|report spam|purchase|buy|pay)\b/i;
   return !explicitMutation.test(activeInstructions);
 };
 
-const dataChangingLabel = (label: string) => /\\b(send|reply|forward|compose|delete|trash|archive|report|spam|mark as spam|mark as read|mark as unread|mark important|move to|move|star|unstar|label|confirm|submit|buy|purchase|pay|remove|create|save|edit|update|change|publish|post|comment|like|follow|subscribe|unsubscribe|block|snooze|mute|done|apply|add)\\b/i.test(label);
-
+const dataChangingLabel = (label: string) => /\b(send|reply|forward|compose|delete|trash|archive|report|spam|mark as spam|mark as read|mark as unread|mark important|move to|move|star|unstar|label|confirm|submit|buy|purchase|pay|remove|create|save|edit|update|change|publish|post|comment|like|follow|subscribe|unsubscribe|block|snooze|mute|done|apply|add)\b/i.test(label);
 const compactVisibleContext = (labels: string[], maxChars = 1450) => {
   const included: string[] = [];
   let used = 2;
