@@ -41,6 +41,61 @@ const inferSteps = (goal: string, manualPlugins: AgentRequest["manualPlugins"] =
 };
 
 export const createPlan = (goal: string, manualPlugins: AgentRequest["manualPlugins"] = []) => inferSteps(goal, manualPlugins);
+
+const allowedTools = new Set<ToolName>(["web_search", "web_fetch", "github", "webhook", "mcp", "manual_plugin"]);
+const allowedGithubOperations = new Set(["list_repositories", "read_file", "create_branch", "commit_file", "create_pull_request"]);
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const parsePlannerJson = (text: string): unknown => {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const first = trimmed.indexOf("{");
+  const last = trimmed.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error("Planner returned no JSON object.");
+  return JSON.parse(trimmed.slice(first, last + 1)) as unknown;
+};
+
+export const createSmartPlan = async (goal: string, request: Pick<AgentRequest, "credentials" | "provider" | "manualPlugins" | "maxSteps">) => {
+  const fallback = createPlan(goal, request.manualPlugins);
+  try {
+    const connectedPlugins = (request.manualPlugins ?? []).filter(plugin => plugin.enabled !== false).map(plugin => ({ id: plugin.id, name: plugin.name }));
+    const planned = await chat({
+      credentials: request.credentials,
+      provider: request.provider,
+      taskType: "agent",
+      systemPrompt: "You are a task planner for a permissioned Android personal assistant. Return ONLY valid JSON with shape {\"steps\":[{\"title\":string,\"description\":string,\"tool\":\"web_search\"|\"web_fetch\"|\"github\"|\"webhook\"|\"mcp\"|\"manual_plugin\"|null,\"input\":object}]}. Use only tools from that list. Break the goal into the smallest useful steps, never claim execution, never invent connected apps, and use manual_plugin only with a listed connected plugin ID. For GitHub use only list_repositories, read_file, create_branch, commit_file, create_pull_request. Prefer read-only actions. Do not plan sending, publishing, deleting, purchases or external writes without a separate approval step.",
+      messages: [{ role: "user", content: `Goal: ${goal}\nConnected manual plugins: ${JSON.stringify(connectedPlugins)}\nAvailable tools: web_search(query), web_fetch(url), github(operation, owner, repo, path, branch, content, message), webhook(url, method, body), mcp(url, method, params), manual_plugin(pluginId, path, method, body). Return 1 to ${Math.min(config.maxAgentSteps, request.maxSteps ?? config.maxAgentSteps)} steps.` }],
+      maxTokens: 1800,
+      temperature: 0.1
+    });
+    const parsed = parsePlannerJson(planned.text);
+    if (!isRecord(parsed) || !Array.isArray(parsed.steps)) throw new Error("Planner response did not contain a steps array.");
+    const steps: PlanStep[] = [];
+    for (const raw of parsed.steps.slice(0, Math.min(config.maxAgentSteps, request.maxSteps ?? config.maxAgentSteps))) {
+      if (!isRecord(raw) || typeof raw.title !== "string" || typeof raw.description !== "string") continue;
+      const tool = typeof raw.tool === "string" && allowedTools.has(raw.tool as ToolName) ? raw.tool as ToolName : undefined;
+      const input = isRecord(raw.input) ? raw.input : {};
+      if (tool === "github" && typeof input.operation === "string" && !allowedGithubOperations.has(input.operation)) continue;
+      if (tool === "manual_plugin") {
+        const pluginId = inputString(input.pluginId);
+        if (!(request.manualPlugins ?? []).some(plugin => plugin.id === pluginId && plugin.enabled !== false)) continue;
+      }
+      const risky = tool === "webhook" || tool === "mcp" || tool === "manual_plugin" || (tool === "github" && writeOperations.has(inputString(input.operation)));
+      steps.push({
+        id: stepId(goal, steps.length),
+        title: raw.title.slice(0, 120),
+        description: raw.description.slice(0, 500),
+        ...(tool ? { tool } : {}),
+        input: JSON.parse(JSON.stringify(input)) as Record<string, unknown>,
+        risky
+      });
+    }
+    if (!steps.length) throw new Error("Planner returned no valid executable steps.");
+    return { steps, planner: "model", note: `Planned with ${planned.provider} / ${planned.model}.` };
+  } catch (error) {
+    return { steps: fallback, planner: "rule-based fallback", note: error instanceof Error ? error.message : "Model planner unavailable." };
+  }
+};
+
 const stepRequiresApproval = (step: PlanStep) => step.risky || (step.tool === "github" && writeOperations.has(inputString(step.input?.operation)));
 
 const executeTool = async (step: PlanStep, request: AgentRequest) => {
@@ -69,8 +124,9 @@ export const createApprovalChallenge = (action: Omit<ApprovalRequest, "expiresAt
 const approvalFor = (step: PlanStep) => createApprovalChallenge({ id: step.id, action: step.title, tool: step.tool ?? "webhook", input: step.input ?? {}, reason: step.description });
 
 export async function* runAgent(request: AgentRequest): AsyncGenerator<AgentEvent> {
-  const steps = createPlan(request.goal, request.manualPlugins);
-  yield { type: "plan", data: steps };
+  const planning = await createSmartPlan(request.goal, request);
+  const steps = planning.steps;
+  yield { type: "plan", data: { steps, planner: planning.planner, note: planning.note } };
   const grants = request.approvalGrants ?? [];
   const observations: unknown[] = [];
   for (const step of steps) {
