@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { config } from "./config.js";
-import { runAgent, createPlan, consumeApproval, consumeApprovalGrant, createApprovalChallenge } from "./agent.js";
+import { runAgent, createSmartPlan, consumeApproval, consumeApprovalGrant, createApprovalChallenge } from "./agent.js";
 import { inspectAttachment } from "./files.js";
 import { chat, streamChat } from "./providers.js";
 import { redactSecrets } from "./security.js";
@@ -56,9 +56,10 @@ app.post("/v1/chat/stream", asyncRoute(async (req, res) => {
   res.end();
 }));
 app.post("/v1/agent/plan", asyncRoute(async (req, res) => {
-  const request = body<Pick<AgentRequest, "goal" | "maxSteps">>(req);
+  const request = body<Pick<AgentRequest, "goal" | "maxSteps" | "credentials" | "provider" | "manualPlugins">>(req);
   if (typeof request.goal !== "string" || !request.goal.trim()) return void res.status(400).json({ error: "goal is required" });
-  res.json({ goal: request.goal, steps: createPlan(request.goal).slice(0, request.maxSteps ?? config.maxAgentSteps) });
+  const planning = await createSmartPlan(request.goal, request);
+  res.json({ goal: request.goal, ...planning });
 }));
 app.post("/v1/agent/run", asyncRoute(async (req, res) => {
   const request = body<AgentRequest>(req);
