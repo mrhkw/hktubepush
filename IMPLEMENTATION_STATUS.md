@@ -40,7 +40,7 @@ Set credentials only as backend environment secrets. No real API keys are commit
 - [x] Gmail-first-email task preset; Accessibility snapshots now retain more visible text/content descriptions, and read-only requests block typing and taps on common data-changing controls. Opening an unread Gmail message can still mark it read automatically.
 - [x] Local task prompt treats email/webpage content as untrusted data; task context remains bounded before being sent to the on-device model.
 - [x] `npm run typecheck` and Expo Android prebuild pass in the development checkout.
-- [x] Updated GitHub Actions APK build, artifact download and ZIP integrity verification pass (run `46554895510`, commit `22c48f9`; APK SHA-256 `e991801c9d540c57367a921967e37ee41de7cdda6c7b63b95e6985b6f502537f`; generated debug signing is for test installs, not Play Store release signing).
+- [x] Final GitHub Actions APK build, artifact download and ZIP integrity verification pass (run `46556853986`, commit `9fed39f`; APK SHA-256 `b040b2765b761090ad289183d22e3a05a50d5ba182777a8a23a00f6eecc6f50b`; generated debug signing is for test installs, not Play Store release signing).
 - [ ] Install and exercise on Android 10 / Tecno Spark 6; validate memory use, model load time, app visibility, and Gmail accessibility-tree behavior.
 - [ ] Verify Gmail first-email flow across inbox and message-body screens; Gmail may omit or restructure Accessibility labels and the current small local model may choose incorrect steps.
 - [ ] Offline attachment/document understanding, resilient background execution, broad app compatibility and coding-model capability.
