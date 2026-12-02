@@ -1,40 +1,44 @@
 # Salman Ka Bot — Feature Matrix
 
-Updated: 2026-12-02  
-Working branch: `fix/salman-agent-ui-persistence`
+Updated: 2026-12-02
+Working branch: `feature/salman-super-agent-foundation`
 
-Status meanings: IMPLEMENTED means code exists and its automated checks pass; PARTIAL means a limited path exists but broader acceptance criteria are not met; BLOCKED means validation needs credentials, deployment configuration, or a physical device.
+Status meanings: IMPLEMENTED = code exists and automated checks pass; PARTIAL = limited path exists; PLANNED = architecture defined but code not yet implemented; BLOCKED = needs credentials, deployment configuration or physical-device validation.
 
 | Area | Capability | Status | Evidence / limitation |
 |---|---|---|---|
-| Android Home | Redesigned online-first Home, quick actions, provider selector and chat composer | IMPLEMENTED | `android-app/src/HomeScreen.tsx` |
-| Navigation | Six-tab navigation, larger touch targets and themed Android system navigation bar | IMPLEMENTED | `android-app/App.tsx`, `android-app/app.json` |
-| Online chat | Direct OpenAI, Gemini and Groq streaming | IMPLEMENTED | Provider adapters in `android-app/src/api.ts`; key required |
-| Chat persistence | Local chat history and preferences | IMPLEMENTED | AsyncStorage with serialized chat writes |
-| Secret storage | Provider keys, GitHub token, backend secret and manual connector credentials | IMPLEMENTED | Android SecureStore; no plaintext fallback |
-| User instructions | Persistent global instructions and profile context | IMPLEMENTED | `android-app/src/userProfile.ts` |
-| Ideas directory | Searchable catalog with 48 app/task entries across categories | IMPLEMENTED | `android-app/src/AppSuggestionsScreen.tsx`; task starters insert prompts and do not execute themselves |
-| Connector catalog | Provider, Google, GitHub, REST and Android UI catalog entries | PARTIAL | Only supported API/OAuth adapters are real integrations; Android UI entries require Accessibility and are not official APIs |
-| Google Workspace | Google OAuth PKCE flow and Gmail/Drive read-only API tests | PARTIAL | Requires configured Google OAuth client ID, enabled APIs and consent |
-| GitHub workspace | Repository listing, tree/file read and confirmed file commit | IMPLEMENTED | Requires GitHub token and trusted backend |
-| Manual REST | HTTPS endpoint, auth options, allowlist and test action | PARTIAL | Generic endpoint test; not a universal connector for every SaaS app |
-| Agent planning | Provider-backed plan, allowlisted tools, live events and approval grants | PARTIAL | Requires trusted backend; tool coverage is bounded |
-| Agent verification | Tool results returned as observations and summarized | PARTIAL | Only verifies supported tool outputs; no guarantee of arbitrary third-party UI state |
-| Android Accessibility | Native service, semantic node scan, click, focus, text entry and scroll | IMPLEMENTED | Permission must be enabled by the user; action confirmation is required |
-| Autonomous multi-app phone workflows | Agent-controlled planning and execution through Android semantic nodes | PARTIAL | Manual semantic controls work; backend agent is not yet bridged to a full autonomous Android action loop |
-| Android screen mirror | Live screenshot/mirroring | BLOCKED | Android 10 / TECNO KE7 does not support the Android 11+ Accessibility screenshot API |
-| Attachments | File picker and provider/backend attachment flow | PARTIAL | Provider support differs by file type; large files need device/provider limits |
-| Background work | Automatic background agent execution | REMOVED | Online-only app does not register background agent jobs |
-| Offline AI | Local model, GGUF, local inference and model downloads | REMOVED | Online-only architecture; no offline model runtime |
-| Settings | Provider keys, models, backend, Google, GitHub, allowlist and instructions | IMPLEMENTED | Provider credentials are stored securely; server runtime secret must also be configured on the backend host |
-| Android build | GitHub Actions standalone release APK | PENDING | Latest workflow run must complete successfully after final source changes |
-| Physical device QA | TECNO KE7 / Android 10 smoke test | BLOCKED | Requires installation and hands-on testing on the physical handset |
+| Android Home | Online-first chat, provider selector, quick actions and composer | IMPLEMENTED | `android-app/src/HomeScreen.tsx` |
+| Navigation | Six primary destinations | IMPLEMENTED | `android-app/App.tsx` |
+| Online chat | Direct OpenAI, Gemini and Groq streaming | IMPLEMENTED | `android-app/src/api.ts`; provider key required |
+| Chat persistence | Local chat history | IMPLEMENTED | `android-app/src/storage.ts`; Home/Agent canonical thread unification is still required |
+| Secret storage | Provider keys, GitHub token, backend secret and plugin credentials | IMPLEMENTED | Android SecureStore; device-local credentials |
+| User instructions | Persistent custom instructions and profile context | IMPLEMENTED | `android-app/src/userProfile.ts` |
+| Ideas | App discovery and task starters | PARTIAL | Catalog/task prompts; not proof of a connected integration |
+| Apps | Provider, Google, GitHub, REST and Android UI catalog | PARTIAL | Official adapters are limited; catalog entries can be Android launch/access only |
+| Google Workspace | OAuth foundation and read-only Gmail/Drive | PARTIAL | Requires Google OAuth client, enabled APIs and consent |
+| GitHub workspace | Repository list, tree/file read and confirmed commit | IMPLEMENTED | GitHub token and trusted backend required |
+| Manual REST | HTTPS endpoint, auth and allowlist test | PARTIAL | Generic REST connector, not universal SaaS support |
+| Agent planning | Model-backed plan with bounded tools and approval events | PARTIAL | Backend required; limited tool set |
+| Agent execution | Backend tool execution and observation summary | PARTIAL | No full model-to-native Android action loop |
+| Unified memory | Shared Home/Agent/Works memory with provenance and controls | PLANNED | Blueprint defined; current agent events are transient React state |
+| Durable task engine | Persistent task records, checkpoints, idempotency, pause/resume and cancellation | PLANNED | Not implemented as a durable orchestration service |
+| Specialist workflows | Research, Developer, Browser, Workspace, Data and Android Operator | PLANNED | Defined as bounded profiles, not independent unconstrained agents |
+| Android semantic controls | Accessibility node scan, click, focus, text entry and scroll | IMPLEMENTED | User must enable Accessibility; physical device testing required |
+| Autonomous Android operator | Agent plans and executes multi-step semantic actions with fresh scans and verification | PLANNED | Current manual control panel is not a complete autonomous action loop |
+| Android screen mirror | Live screenshot/mirroring | BLOCKED | Android 10 does not provide Android 11+ accessibility screenshot API |
+| Plugin lifecycle | OAuth/API/MCP manifests, connect/test/scopes/revoke/audit | PLANNED | Current generic REST and limited adapters do not constitute a marketplace |
+| Motion states | Listening/thinking/executing/approval/verifying/success/error animation system | PLANNED | Needs lightweight native implementation and reduced-motion support |
+| Background agent | Automatic unattended task execution | REMOVED | Online-only foreground operation; no background agent registration |
+| Offline AI | Local models, GGUF, downloads and inference | REMOVED | Permanently out of scope |
+| Android build | Standalone APK via GitHub Actions | PARTIAL | Verify latest workflow after source changes |
+| Physical device QA | TECNO KE7 / Android 10 smoke tests | BLOCKED | CI cannot replace handset testing |
 
 ## Release rules
 
-- Do not label a catalog item as connected because it appears in Ideas or Apps.
-- Do not claim an Android action completed without an accepted native action and a fresh screen scan.
-- Do not claim autonomous multi-app execution until the model-to-native-tool bridge, checkpoints, cancellation and verification are implemented and tested.
-- Do not claim screen mirroring on Android 10.
-- Do not claim physical-device validation based on GitHub-hosted CI.
-- Keep offline model dependencies and model downloads out of this online-only app.
+- Never label a catalog card connected without a successful auth/consent test.
+- Never claim a phone task completed from a tap result alone; require a fresh observed postcondition.
+- Never claim autonomous multi-app execution until native tool bridge, checkpoints, cancellation, approval and verification are tested.
+- Never claim Android 10 screen mirroring.
+- Never claim physical-device QA from hosted CI.
+- Keep offline model packages and downloads out of the Android app.
+- See `docs/SUPER_AGENT_BLUEPRINT.md` for the final architecture and acceptance gates.
