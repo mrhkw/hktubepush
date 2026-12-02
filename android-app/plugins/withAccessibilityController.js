@@ -79,7 +79,10 @@ class SalmanAccessibilityService : AccessibilityService() {
             val description = node.contentDescription?.toString()?.trim().orEmpty()
             if (text.isNotEmpty()) output.append(text).append('\\n')
             else if (description.isNotEmpty()) output.append(description).append('\\n')
-            for (index in 0 until node.childCount) visit(node.getChild(index), depth + 1)
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                try { visit(child, depth + 1) } finally { child.recycle() }
+            }
         }
         visit(root, 0)
         root.recycle()
@@ -105,7 +108,10 @@ class SalmanAccessibilityService : AccessibilityService() {
                     put("bounds", org.json.JSONObject().put("left",rect.left).put("top",rect.top).put("right",rect.right).put("bottom",rect.bottom))
                 })
             }
-            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                try { visit(child, depth + 1) } finally { child.recycle() }
+            }
         }
         visit(root, 0)
         root.recycle()
@@ -121,8 +127,11 @@ class SalmanAccessibilityService : AccessibilityService() {
                 node.contentDescription?.toString()?.equals(selector, true) == true
             if (matches && node.isVisibleToUser && node.isEnabled) return android.view.accessibility.AccessibilityNodeInfo.obtain(node)
             for (i in 0 until node.childCount) {
-                val found = find(node.getChild(i), depth + 1)
-                if (found != null) return found
+                val child = node.getChild(i) ?: continue
+                try {
+                    val found = find(child, depth + 1)
+                    if (found != null) return found
+                } finally { child.recycle() }
             }
             return null
         }
