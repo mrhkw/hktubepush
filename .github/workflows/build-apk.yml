@@ -5,6 +5,7 @@ on:
     branches:
       - feature/salman-offline-first-agent
       - fix/salman-agent-ui-persistence
+      - fix/android-navigation-safearea-launcher-icon
     paths:
       - "android-app/**"
       - "backend/**"
