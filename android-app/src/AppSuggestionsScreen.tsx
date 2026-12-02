@@ -63,7 +63,7 @@ export const APP_DIRECTORY: AppEntry[] = [
  app("settings","Android Settings","⚙","#8190a8","Device","Permission-aware Android settings workflows",[
   A("Check permissions","Open Android Settings and help me inspect the permission state. Do not change settings without approval."),
   A("Open accessibility","Open Android Accessibility settings and explain how to enable the Salman service.")
- ])
+ ]),
 
  app("tiktok","TikTok","♪","#111111","Video & Media","Short-form video discovery and creator tasks",[
   A("Find a topic","Open TikTok and search for the topic I provide. Summarize visible results without following or interacting."),
