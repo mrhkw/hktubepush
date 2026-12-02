@@ -10,7 +10,7 @@ export const CONNECTOR_CATALOG: ConnectorDefinition[] = [
   c("custom-rest", "Custom REST API", "Automation", "Webhook", "Add a user-owned HTTPS endpoint with a host allowlist and protected credential.", ["REST", "health test", "allowlist"], "ready"),
 
   ...[
-    ["tiktok","TikTok","Media"],["facebook","Facebook","Social"],["messenger","Messenger","Communication"],
+    ["youtube","YouTube","Media"],["gmail","Gmail","Communication"],["chrome","Chrome","Browser"],["whatsapp","WhatsApp","Communication"],["instagram","Instagram","Social"],["drive","Google Drive","Storage"],["maps","Google Maps","Content"],["calendar","Google Calendar","Productivity"],["chatgpt","ChatGPT","AI"],["gemini-app","Gemini App","AI"],["spotify","Spotify","Media"],["slack","Slack","Work"],["settings","Android Settings","Automation"],["tiktok","TikTok","Media"],["facebook","Facebook","Social"],["messenger","Messenger","Communication"],
     ["x","X","Social"],["linkedin","LinkedIn","Work"],["reddit","Reddit","Social"],["pinterest","Pinterest","Design"],
     ["snapchat","Snapchat","Social"],["telegram","Telegram","Communication"],["discord","Discord","Communication"],
     ["outlook","Microsoft Outlook","Productivity"],["onedrive","OneDrive","Storage"],["teams","Microsoft Teams","Work"],
