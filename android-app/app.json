@@ -5,6 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "androidNavigationBar": {
+      "backgroundColor": "#080d1c",
+      "barStyle": "light-content",
+      "visible": "visible"
+    },
     "newArchEnabled": true,
     "android": {
       "package": "com.mrhkw.hktubeagent",
