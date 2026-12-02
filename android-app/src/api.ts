@@ -193,18 +193,18 @@ export const prepareGithubCommit = (config: AgentConfig, input: GithubCommitInpu
 export const githubCommitFile = (config: AgentConfig, input: GithubCommitInput & { approvalId: string; approvalGrant: string }) => request<any>(config, "/v1/github/commit-file", { ...input, githubToken: config.githubToken });
 export const testManualPlugin = (config: AgentConfig, plugin: ManualPlugin) => request<{ ok: boolean; status: number; url: string; body: string }>(config, "/v1/connectors/manual/test", [plugin]);
 
-export const checkBackendHealth = async (baseUrl: string): Promise<{ ok: true; service?: string; timestamp?: string }> => {
+export const checkBackendHealth = async (baseUrl: string, backendSecret?: string): Promise<{ ok: true; authenticated?: boolean; service?: string; timestamp?: string }> => {
   const normalized = cleanBase(baseUrl);
   if (!normalized) throw new Error("Enter and save an HTTPS backend URL first.");
   const validated = requireBaseUrl(normalized);
   let response: Response;
   try {
-    response = await fetch(`${validated}/health`, { method: "GET", headers: { accept: "application/json" } });
+    response = await fetch(`${validated}/test`, { method: "POST", headers: { accept: "application/json", "content-type": "application/json", ...(backendSecret?.trim() ? { "x-agent-secret": backendSecret.trim() } : {}) }, body: "{}" });
   } catch {
     throw new Error("Backend could not be reached. Check the HTTPS URL, deployment status, and internet connection.");
   }
-  if (!response.ok) throw new Error(`Backend health check failed with HTTP ${response.status}.`);
-  const payload = await response.json() as { ok?: boolean; service?: string; timestamp?: string };
-  if (payload.ok !== true) throw new Error("The server responded, but it is not the expected Salman agent backend.");
-  return { ok: true, service: payload.service, timestamp: payload.timestamp };
+  const payload = await response.json().catch(() => ({})) as { ok?: boolean; authenticated?: boolean; error?: string; service?: string; timestamp?: string };
+  if (!response.ok) throw new Error(payload.error ?? `Backend connection test failed with HTTP ${response.status}.`);
+  if (payload.ok !== true || payload.authenticated !== true) throw new Error("The server responded, but shared-secret validation did not pass.");
+  return { ok: true, authenticated: true, service: payload.service, timestamp: payload.timestamp };
 };

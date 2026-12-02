@@ -80,6 +80,27 @@ test("backend fails closed when its shared authentication secret is missing", ()
   assert.equal(nextCalled, false);
 });
 
+test("authenticated backend test endpoint validates the shared secret", async () => {
+  const previous = process.env.BACKEND_SHARED_SECRET;
+  process.env.BACKEND_SHARED_SECRET = "test-only-shared-secret";
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  try {
+    const missing = await fetch(`${baseUrl}/test`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(missing.status, 401);
+    const valid = await fetch(`${baseUrl}/test`, { method: "POST", headers: { "content-type": "application/json", "x-agent-secret": "test-only-shared-secret" }, body: "{}" });
+    assert.equal(valid.status, 200);
+    const payload = await valid.json() as { ok?: boolean; authenticated?: boolean };
+    assert.deepEqual({ ok: payload.ok, authenticated: payload.authenticated }, { ok: true, authenticated: true });
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.BACKEND_SHARED_SECRET; else process.env.BACKEND_SHARED_SECRET = previous;
+  }
+});
+
 test("approval grants bind to the exact action and can only be consumed once", () => {
   const action = { id: "commit-test-1", action: "Commit file", tool: "github" as const, input: { operation: "commit_file", content: "approved" }, reason: "Write to GitHub" };
   const challenge = createApprovalChallenge(action);

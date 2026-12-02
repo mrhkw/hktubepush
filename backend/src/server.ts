@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
 import { runAgent, createSmartPlan, consumeApproval, consumeApprovalGrant, createApprovalChallenge } from "./agent.js";
 import { inspectAttachment } from "./files.js";
@@ -24,7 +24,11 @@ app.use((req, res, next) => {
 export const authGuard = (req: Request, res: Response, next: NextFunction) => {
   const expected = process.env.BACKEND_SHARED_SECRET?.trim();
   if (!expected) return res.status(503).json({ error: "Backend authentication is not configured" });
-  if (req.header("x-agent-secret") !== expected) return res.status(401).json({ error: "Backend authentication required" });
+  const supplied = req.header("x-agent-secret")?.trim() ?? "";
+  const expectedBytes = Buffer.from(expected, "utf8");
+  const suppliedBytes = Buffer.from(supplied, "utf8");
+  const matches = expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
+  if (!matches) return res.status(401).json({ error: "Backend authentication required" });
   next();
 };
 app.use("/v1", authGuard);
@@ -44,6 +48,7 @@ export const redactAgentEvent = (event: unknown) => {
 };
 
 app.get("/health", (_req, res) => res.json({ ok: true, service: "hktube-autonomous-agent-backend", phase: 1, timestamp: new Date().toISOString() }));
+app.post("/test", authGuard, (_req, res) => res.json({ ok: true, authenticated: true, service: "hktube-autonomous-agent-backend", timestamp: new Date().toISOString() }));
 app.post("/v1/chat", asyncRoute(async (req, res) => {
   const request = body<ChatRequest>(req);
   const result = await chat({ ...request, stream: false });

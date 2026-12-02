@@ -85,11 +85,11 @@ function AppContent() {
       ExpoSpeechRecognitionModule.start({ lang: "en-US", interimResults: false, continuous: false });
     } catch (error) { Alert.alert("Voice input unavailable", error instanceof Error ? error.message : "Speech recognition could not start."); }
   };
-  const testBackend = async (url: string) => {
+  const testBackend = async (url: string, backendSecret: string) => {
     setBackendStatus(undefined);
     try {
-      const result = await checkBackendHealth(url);
-      setBackendStatus({ kind: "success", message: `Backend reachable: ${result.service ?? "agent API"}.` });
+      const result = await checkBackendHealth(url, backendSecret);
+      setBackendStatus({ kind: "success", message: `Backend connected and secret verified: ${result.service ?? "agent API"}.` });
     } catch (error) {
       setBackendStatus({ kind: "error", message: error instanceof Error ? error.message : "Backend health check failed." });
     }
@@ -284,7 +284,7 @@ function GoogleWorkspaceSection({ clientId }: { clientId: string }) {
   const testAccess = async () => { try { const [mail, drive] = await Promise.all([listGmailMessages(), listDriveFiles()]); setStatus(`Connected: ${mail.resultSizeEstimate} Gmail matches; ${drive.files.length} Drive files loaded.`); } catch (error) { setStatus(error instanceof Error ? error.message : "Google API test failed."); } };
   return <View><Text style={styles.section}>Google Workspace OAuth</Text><Text style={styles.muted}>Requires a Google Cloud OAuth client ID, Gmail API and Drive API. Read-only scopes only.</Text><><Pressable style={styles.secondaryButton} disabled={!request} onPress={() => void promptAsync()}><Text style={styles.buttonText}>Connect Google account</Text></Pressable><Pressable style={styles.secondaryButton} onPress={() => void testAccess()}><Text style={styles.buttonText}>Test Gmail + Drive access</Text></Pressable></>{status ? <Text style={styles.saveStatus}>{status}</Text> : null}</View>;
 }
-function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, onSave }: { prefs: Preferences; secrets: SecretState; status?: { kind: "success" | "error"; message: string }; backendStatus?: { kind: "success" | "error"; message: string }; onTestBackend: (url: string) => Promise<void>; onSave: (prefs: Preferences, secrets: SecretState) => Promise<void> }) {
+function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, onSave }: { prefs: Preferences; secrets: SecretState; status?: { kind: "success" | "error"; message: string }; backendStatus?: { kind: "success" | "error"; message: string }; onTestBackend: (url: string, backendSecret: string) => Promise<void>; onSave: (prefs: Preferences, secrets: SecretState) => Promise<void> }) {
   const [draftPrefs, setDraftPrefs] = useState(prefs);
   const [draftSecrets, setDraftSecrets] = useState(secrets);
   const [customInstructions, setCustomInstructions] = useState("");
@@ -336,7 +336,7 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
         <Text style={styles.muted}>Required for agent tools, GitHub workspace and server-side connectors. Direct AI chat can work without it.</Text>
         <Text style={styles.label}>HTTPS BACKEND URL</Text>
         <TextInput style={styles.textField} value={draftPrefs.backendUrl} onChangeText={backendUrl => setDraftPrefs(current => ({ ...current, backendUrl }))} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="Paste your deployed HTTPS backend URL" placeholderTextColor={colors.muted} />
-        <Pressable style={styles.secondaryButton} onPress={() => void onTestBackend(draftPrefs.backendUrl)}><Text style={styles.buttonText}>Test backend</Text></Pressable>
+        <Pressable style={styles.secondaryButton} onPress={() => void onTestBackend(draftPrefs.backendUrl, draftSecrets.backendSecret)}><Text style={styles.buttonText}>Test backend</Text></Pressable>
         {backendStatus ? <Text style={[styles.saveStatus, { color: backendStatus.kind === "success" ? colors.green : colors.danger }]}>{backendStatus.message}</Text> : null}
         <Text style={styles.label}>BACKEND SHARED SECRET</Text>
         <TextInput style={styles.textField} value={draftSecrets.backendSecret} onChangeText={value => setSecret("backendSecret", value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Same value as BACKEND_SHARED_SECRET on server" placeholderTextColor={colors.muted} />
