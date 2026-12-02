@@ -15,16 +15,7 @@
     "plugins": [
       "expo-document-picker",
       "expo-secure-store",
-      "expo-background-task",
       "expo-speech-recognition",
-      [
-        "llama.rn",
-        {
-          "enableEntitlements": false,
-          "forceCxx20": true,
-          "enableOpenCL": false
-        }
-      ],
       "./plugins/withAccessibilityController"
     ],
     "extra": {

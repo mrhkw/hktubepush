@@ -21,7 +21,7 @@ On first launch, open Settings and enter a reachable HTTPS backend URL, then pre
 - Live agent event timeline and approval modal for the backend's ten-minute single-use approval flow.
 - Local chat history, saved/pinned chats, and message/code bookmarks.
 - SecureStore-only API keys, GitHub token, and backend auth secret; the backend must have `BACKEND_SHARED_SECRET` configured or `/v1` requests fail closed.
-- Local AI Offline selection prevents chat and agent requests from going to the configured hosted backend; no local inference runtime is bundled or installed yet.
+- The Android build is online-only: chat uses a configured provider key and agent/tools use the trusted HTTPS backend. No local model runtime or model download is bundled.
 - Connector settings for webhook/MCP allowlist entries.
 
-Provider/GitHub/connector credentials are sent only over HTTPS to the configured backend when the corresponding online operation is used. Use only a backend you trust. Local AI Offline mode does not send chat or agent requests to that backend. Device behavior is not verified on Android 10 or TECNO KE7.
+Provider/GitHub/connector credentials are sent only over HTTPS to the configured backend when the corresponding online operation is used. Use only a backend you trust. Device behavior is not verified on Android 10 or TECNO KE7.

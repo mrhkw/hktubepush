@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
  appName:{color:"#f4f7ff",fontSize:15,fontWeight:"800"}, task:{backgroundColor:"#172440",borderRadius:12,padding:11,marginTop:8,gap:5}, taskTitle:{color:"#f4f7ff",fontWeight:"800",fontSize:13}, taskMode:{color:"#67e8f9",fontSize:9,fontWeight:"900"}, button:{backgroundColor:"#2563eb",borderRadius:10,padding:11,alignItems:"center",marginTop:6}, buttonText:{color:"white",fontWeight:"800",fontSize:12},
  section:{color:"#67e8f9",fontSize:13,fontWeight:"900",marginTop:12}, input:{backgroundColor:"#080d1c",color:"#f4f7ff",padding:11,borderRadius:10,minHeight:75,textAlignVertical:"top"}, empty:{color:"#94a8c7",textAlign:"center",padding:25}
 });
-export default function AppSuggestionsScreen({onChoose}:{onChoose:(prompt:string)=>void}) {
+export default function AppSuggestionsScreen({onBack,onChoose}:{onBack:()=>void;onChoose:(prompt:string)=>void}) {
  const [query,setQuery]=useState(""); const [category,setCategory]=useState("All"); const [selected,setSelected]=useState<string|null>(null);
  const [instructions,setInstructions]=useState<Record<string,string>>({});
  const [draft,setDraft]=useState("");
@@ -85,7 +85,7 @@ export default function AppSuggestionsScreen({onChoose}:{onChoose:(prompt:string
  const choose=(id:string)=>{setSelected(id);setDraft(instructions[id]??"")};
  const save=async()=>{if(!selected)return;const next={...instructions,[selected]:draft.trim().slice(0,2000)};setInstructions(next);await AsyncStorage.setItem(KEY,JSON.stringify(next));Alert.alert("Saved","App-specific instructions saved on this device.");};
  return <ScrollView style={styles.root} contentContainerStyle={{paddingBottom:30}} keyboardShouldPersistTaps="handled">
-  <View style={styles.header}><View><Text style={styles.title}>App Suggestions</Text><Text style={styles.muted}>App-specific workflows and ready-to-edit actions</Text></View><Text style={{color:"#67e8f9",fontWeight:"900"}}>✦ AI</Text></View>
+  <View style={styles.header}><View style={{flexDirection:"row",alignItems:"center",gap:10}}><Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chat"><Text style={{color:"#67e8f9",fontSize:24}}>‹</Text></Pressable><View><Text style={styles.title}>App Suggestions</Text><Text style={styles.muted}>App-specific workflows and ready-to-edit actions</Text></View></View><Text style={{color:"#67e8f9",fontWeight:"900"}}>✦ AI</Text></View>
   <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Search apps and services..." placeholderTextColor="#94a8c7" autoCapitalize="none"/>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>{categories.map(item=><Pressable key={item} style={[styles.chip,category===item&&styles.chipActive]} onPress={()=>setCategory(item)}><Text style={styles.chipText}>{item}</Text></Pressable>)}</ScrollView>
   {filtered.map(item=><View key={item.id} style={styles.card}>

@@ -3,7 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import type { Credentials, ManualPlugin } from "./api";
 
 export type Chat = { id: string; title: string; messages: Array<{ id: string; role: "user" | "assistant"; content: string; bookmarked?: boolean }>; pinned: boolean; createdAt: string; updatedAt: string };
-export type AiMode = "local_offline" | "level_1_assistant" | "level_2_agent" | "level_3_android" | "level_4_developer" | "level_5_super_agent";
+export type AiMode = "level_1_assistant" | "level_2_agent";
 export type Preferences = { backendUrl: string; provider: "openai" | "gemini" | "groq"; persona: string; mode: AiMode; webhookAllowlist: string[]; models: { openai: string; gemini: string; groq: string } };
 const PREFS = "hktube-agent:preferences";
 const CHATS = "hktube-agent:chats";
@@ -12,8 +12,8 @@ const SECRET_PREFIX = "hktube-agent:secret:";
 const LEGACY_FALLBACK_SECRETS = `${SECRET_PREFIX}fallback`;
 const SECRET_KEYS: Record<keyof SecretState, string> = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", groq: "GROQ_API_KEY", github: "GITHUB_TOKEN", backendSecret: "BACKEND_SHARED_SECRET" };
 
-export const defaultPreferences: Preferences = { backendUrl: "", provider: "groq", persona: "General Assistant", mode: "local_offline", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "llama-3.3-70b-versatile" } };
-const VALID_MODES: AiMode[] = ["local_offline", "level_1_assistant", "level_2_agent", "level_3_android", "level_4_developer", "level_5_super_agent"];
+export const defaultPreferences: Preferences = { backendUrl: "", provider: "groq", persona: "General Assistant", mode: "level_1_assistant", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "llama-3.3-70b-versatile" } };
+const VALID_MODES: AiMode[] = ["level_1_assistant", "level_2_agent"];
 const mergePreferences = (value: Partial<Preferences>): Preferences => ({ ...defaultPreferences, ...value, mode: value.mode && VALID_MODES.includes(value.mode) ? value.mode : defaultPreferences.mode, models: { ...defaultPreferences.models, ...(value.models ?? {}) }, webhookAllowlist: Array.isArray(value.webhookAllowlist) ? value.webhookAllowlist : defaultPreferences.webhookAllowlist });
 export const loadPreferences = async (): Promise<Preferences> => { try { const value = await AsyncStorage.getItem(PREFS); return value ? mergePreferences(JSON.parse(value)) : defaultPreferences; } catch { return defaultPreferences; } };
 export const savePreferences = async (value: Preferences) => { await AsyncStorage.setItem(PREFS, JSON.stringify(mergePreferences(value))); };

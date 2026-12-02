@@ -29,7 +29,7 @@ export const PERSONAL_PROFILE = {
     "Android 11+ screenshot APIs are unavailable on the Android 10 test device; provide compatible screen-text and accessibility alternatives."
   ],
   agentGoals: [
-    "Online-first AI with multiple provider routing and offline fallback.",
+    "Online-first AI with provider routing; do not use an offline model or pretend a task ran without a connected provider/backend.",
     "Real, permission-based Android UI automation using accessibility semantics where possible, not coordinate-only tapping.",
     "Multi-step task planning, visible progress, retries, verification, persistent task state and safe resume.",
     "Suggestions hub with searchable app categories, recognizable app identities, one-tap task prompts and custom instructions.",
