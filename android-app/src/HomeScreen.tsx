@@ -85,6 +85,15 @@ export default function HomeScreen(props: Props) {
             </Pressable>
           ))}
         </View>
+        <View style={s.providerLine}>
+          <Text style={s.providerLabel}>AI PROVIDER</Text>
+          {(["groq", "openai", "gemini"] as Provider[]).map(provider => (
+            <Pressable key={provider} onPress={() => props.setProvider(provider)} style={[s.providerChip, props.provider === provider && s.providerChipActive]}>
+              <Text style={[s.providerChipText, props.provider === provider && s.activeText]}>{provider === "openai" ? "OpenAI" : provider === "gemini" ? "Gemini" : "Groq"}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={s.providerNote}>{props.providerConfigured ? `Selected: ${props.provider.toUpperCase()}` : "Save a provider API key in Settings to start chatting."}</Text>
         {!props.backendConfigured && props.mode === "level_2_agent" ? <Text style={s.modeHint}>Agent tools need a configured HTTPS backend.</Text> : null}
       </View>
 
@@ -99,15 +108,6 @@ export default function HomeScreen(props: Props) {
               </View>
               <Text style={s.greeting}>What are we working on?</Text>
               <Text style={s.heroCopy}>Ask a question, start a task, or let Salman help organize the next steps.</Text>
-              <View style={s.providerLine}>
-                <Text style={s.providerLabel}>PROVIDER</Text>
-                {(["groq", "openai", "gemini"] as Provider[]).map(provider => (
-                  <Pressable key={provider} onPress={() => props.setProvider(provider)} style={[s.providerChip, props.provider === provider && s.providerChipActive]}>
-                    <Text style={[s.providerChipText, props.provider === provider && s.activeText]}>{provider === "openai" ? "OpenAI" : provider === "gemini" ? "Gemini" : "Groq"}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Text style={s.providerNote}>{activeMode?.requirement ?? "Online AI is ready when a provider key is saved."}</Text>
             </View>
             <View style={s.sectionHeading}>
               <Text style={s.sectionTitle}>QUICK START</Text>
