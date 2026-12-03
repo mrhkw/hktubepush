@@ -35,13 +35,12 @@ export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
   try { const value = await AsyncStorage.getItem(PLUGINS); return value ? JSON.parse(value) : []; } catch { return []; }
 };
 
-let secureStoreAvailable: boolean | undefined;
 let legacyMigration: Promise<void> | undefined;
-const checkSecureStore = async () => {
-  if (secureStoreAvailable !== undefined) return secureStoreAvailable;
-  try { secureStoreAvailable = await SecureStore.isAvailableAsync(); }
-  catch { secureStoreAvailable = false; }
-  return secureStoreAvailable;
+const checkSecureStore = async (): Promise<boolean> => {
+  // Re-check every time. Android may report SecureStore unavailable before a
+  // screen lock is configured; caching that false value prevents later saves.
+  try { return await SecureStore.isAvailableAsync(); }
+  catch { return false; }
 };
 const migrateLegacyFallback = () => {
   if (!legacyMigration) legacyMigration = (async () => {
@@ -78,8 +77,15 @@ const writeProtectedBatch = async (values: Record<string, string | null>) => {
   try {
     for (const [key, value] of Object.entries(values)) {
       try {
-        if (value) await SecureStore.setItemAsync(key, value);
-        else await SecureStore.deleteItemAsync(key);
+        if (value) {
+          await SecureStore.setItemAsync(key, value);
+          const stored = await SecureStore.getItemAsync(key);
+          if (stored !== value) throw new Error("SecureStore read-back verification did not match the saved value.");
+        } else {
+          await SecureStore.deleteItemAsync(key);
+          const remaining = await SecureStore.getItemAsync(key);
+          if (remaining !== null) throw new Error("SecureStore did not confirm credential deletion.");
+        }
       } catch (error) {
         const label = key.replace(SECRET_PREFIX, "").replace(/_/g, " ");
         throw new Error("SecureStore could not save " + label + ": " + (error instanceof Error ? error.message : "Android Keystore rejected the write") + ". Nothing was copied to ordinary app storage.");
