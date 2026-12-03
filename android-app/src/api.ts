@@ -208,3 +208,27 @@ export const checkBackendHealth = async (baseUrl: string, backendSecret?: string
   if (payload.ok !== true || payload.authenticated !== true) throw new Error("The server responded, but shared-secret validation did not pass.");
   return { ok: true, authenticated: true, service: payload.service, timestamp: payload.timestamp };
 };
+
+export const validateProviderKey = async (provider: Provider, apiKey: string): Promise<{ ok: true; account?: string; models?: number }> => {
+  const key = apiKey.trim();
+  if (!key || key.length > 512) throw new Error("Enter a valid API key before testing.");
+  let response: Response;
+  try {
+    if (provider === "groq") {
+      response = await fetch("https://api.groq.com/openai/v1/models", { headers: { authorization: `Bearer ${key}`, accept: "application/json" } });
+    } else if (provider === "openai") {
+      response = await fetch("https://api.openai.com/v1/models", { headers: { authorization: `Bearer ${key}`, accept: "application/json" } });
+    } else {
+      response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": key, accept: "application/json" } });
+    }
+  } catch {
+    throw new Error(`${provider.toUpperCase()} could not be reached. Check your internet connection and try again.`);
+  }
+  const payload = await response.json().catch(() => ({})) as { error?: { message?: string; status?: string }; data?: unknown[]; models?: unknown[] };
+  if (!response.ok) {
+    const detail = payload.error?.message;
+    if (response.status === 401 || response.status === 403) throw new Error(`${provider.toUpperCase()} rejected this key (HTTP ${response.status}). Check that it is copied correctly, active, and allowed for this API.`);
+    throw new Error(detail || `${provider.toUpperCase()} key test failed with HTTP ${response.status}.`);
+  }
+  return { ok: true, models: Array.isArray(payload.data) ? payload.data.length : Array.isArray(payload.models) ? payload.models.length : undefined };
+};
