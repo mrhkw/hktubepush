@@ -12,9 +12,9 @@ const SECRET_PREFIX = "hktube-agent:secret:";
 const LEGACY_FALLBACK_SECRETS = `${SECRET_PREFIX}fallback`;
 const SECRET_KEYS: Record<keyof SecretState, string> = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", groq: "GROQ_API_KEY", github: "GITHUB_TOKEN", backendSecret: "BACKEND_SHARED_SECRET" };
 
-export const defaultPreferences: Preferences = { backendUrl: "", googleClientId: "", provider: "groq", persona: "General Assistant", mode: "level_1_assistant", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "llama-3.3-70b-versatile" } };
+export const defaultPreferences: Preferences = { backendUrl: "", googleClientId: "", provider: "groq", persona: "General Assistant", mode: "level_1_assistant", webhookAllowlist: [], models: { openai: "gpt-4o-mini", gemini: "gemini-2.0-flash", groq: "openai/gpt-oss-120b" } };
 const VALID_MODES: AiMode[] = ["level_1_assistant", "level_2_agent"];
-const mergePreferences = (value: Partial<Preferences>): Preferences => ({ ...defaultPreferences, ...value, mode: value.mode && VALID_MODES.includes(value.mode) ? value.mode : defaultPreferences.mode, models: { ...defaultPreferences.models, ...(value.models ?? {}) }, webhookAllowlist: Array.isArray(value.webhookAllowlist) ? value.webhookAllowlist : defaultPreferences.webhookAllowlist });
+const mergePreferences = (value: Partial<Preferences>): Preferences => ({ ...defaultPreferences, ...value, mode: value.mode && VALID_MODES.includes(value.mode) ? value.mode : defaultPreferences.mode, models: { ...defaultPreferences.models, ...(value.models ?? {}), groq: value.models?.groq === "llama-3.3-70b-versatile" ? "openai/gpt-oss-120b" : (value.models?.groq ?? defaultPreferences.models.groq) }, webhookAllowlist: Array.isArray(value.webhookAllowlist) ? value.webhookAllowlist : defaultPreferences.webhookAllowlist });
 export const loadPreferences = async (): Promise<Preferences> => { try { const value = await AsyncStorage.getItem(PREFS); return value ? mergePreferences(JSON.parse(value)) : defaultPreferences; } catch { return defaultPreferences; } };
 export const savePreferences = async (value: Preferences) => { await AsyncStorage.setItem(PREFS, JSON.stringify(mergePreferences(value))); };
 export const loadChats = async (): Promise<Chat[]> => {
@@ -35,13 +35,12 @@ export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
   try { const value = await AsyncStorage.getItem(PLUGINS); return value ? JSON.parse(value) : []; } catch { return []; }
 };
 
-let secureStoreAvailable: boolean | undefined;
 let legacyMigration: Promise<void> | undefined;
-const checkSecureStore = async () => {
-  if (secureStoreAvailable !== undefined) return secureStoreAvailable;
-  try { secureStoreAvailable = await SecureStore.isAvailableAsync(); }
-  catch { secureStoreAvailable = false; }
-  return secureStoreAvailable;
+const checkSecureStore = async (): Promise<boolean> => {
+  // Re-check every time. Android may report SecureStore unavailable before a
+  // screen lock is configured; caching that false value prevents later saves.
+  try { return await SecureStore.isAvailableAsync(); }
+  catch { return false; }
 };
 const migrateLegacyFallback = () => {
   if (!legacyMigration) legacyMigration = (async () => {
@@ -78,8 +77,15 @@ const writeProtectedBatch = async (values: Record<string, string | null>) => {
   try {
     for (const [key, value] of Object.entries(values)) {
       try {
-        if (value) await SecureStore.setItemAsync(key, value);
-        else await SecureStore.deleteItemAsync(key);
+        if (value) {
+          await SecureStore.setItemAsync(key, value);
+          const stored = await SecureStore.getItemAsync(key);
+          if (stored !== value) throw new Error("SecureStore read-back verification did not match the saved value.");
+        } else {
+          await SecureStore.deleteItemAsync(key);
+          const remaining = await SecureStore.getItemAsync(key);
+          if (remaining !== null) throw new Error("SecureStore did not confirm credential deletion.");
+        }
       } catch (error) {
         const label = key.replace(SECRET_PREFIX, "").replace(/_/g, " ");
         throw new Error("SecureStore could not save " + label + ": " + (error instanceof Error ? error.message : "Android Keystore rejected the write") + ". Nothing was copied to ordinary app storage.");

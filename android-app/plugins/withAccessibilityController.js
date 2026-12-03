@@ -104,7 +104,7 @@ class SalmanAccessibilityService : AccessibilityService() {
                     put("viewId", node.viewIdResourceName ?: "")
                     put("className", node.className?.toString() ?: "")
                     put("clickable", node.isClickable); put("editable", node.isEditable)
-                    put("scrollable", node.isScrollable); put("enabled", node.isEnabled)
+                    put("scrollable", node.isScrollable); put("enabled", node.isEnabled); put("password", node.isPassword)
                     put("bounds", org.json.JSONObject().put("left",rect.left).put("top",rect.top).put("right",rect.right).put("bottom",rect.bottom))
                 })
             }

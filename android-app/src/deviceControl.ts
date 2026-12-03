@@ -39,6 +39,7 @@ export type InteractiveNode = {
   editable: boolean;
   scrollable: boolean;
   enabled: boolean;
+  password?: boolean;
   bounds: { left: number; top: number; right: number; bottom: number };
 };
 

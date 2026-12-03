@@ -96,7 +96,7 @@ const streamDirectProviderChat = async (config: AgentConfig, input: { messages: 
     const base = input.provider === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1";
     endpoint = `${base}/chat/completions`;
     headers.authorization = `Bearer ${credential.apiKey}`;
-    body = { model: model || (input.provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile"), messages, temperature: 0.2, max_tokens: 4096, stream: true };
+    body = { model: model || (input.provider === "openai" ? "gpt-4o-mini" : "openai/gpt-oss-120b"), messages, temperature: 0.2, max_tokens: 4096, stream: true };
   }
   let response: Response;
   try {
@@ -105,7 +105,7 @@ const streamDirectProviderChat = async (config: AgentConfig, input: { messages: 
     throw new Error(`Could not reach ${input.provider.toUpperCase()}. Check the internet connection and provider availability.`);
   }
   if (!response.ok) throw new Error(`${input.provider.toUpperCase()} request failed (HTTP ${response.status}). Check the saved key, model name, and provider quota.`);
-  onEvent({ type: "provider", provider: input.provider, model: model || (input.provider === "gemini" ? "gemini-2.0-flash" : input.provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile") });
+  onEvent({ type: "provider", provider: input.provider, model: model || (input.provider === "gemini" ? "gemini-2.0-flash" : input.provider === "openai" ? "gpt-4o-mini" : "openai/gpt-oss-120b") });
   const reader = response.body?.getReader();
   if (!reader) {
     const json = await response.json() as any;
