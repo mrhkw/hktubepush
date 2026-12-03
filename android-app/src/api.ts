@@ -193,6 +193,32 @@ export const prepareGithubCommit = (config: AgentConfig, input: GithubCommitInpu
 export const githubCommitFile = (config: AgentConfig, input: GithubCommitInput & { approvalId: string; approvalGrant: string }) => request<any>(config, "/v1/github/commit-file", { ...input, githubToken: config.githubToken });
 export const testManualPlugin = (config: AgentConfig, plugin: ManualPlugin) => request<{ ok: boolean; status: number; url: string; body: string }>(config, "/v1/connectors/manual/test", [plugin]);
 
+export const testProviderCredential = async (provider: Provider, apiKey: string): Promise<{ ok: true; modelCount?: number }> => {
+  const key = apiKey.trim();
+  if (!key) throw new Error(`Enter a ${provider.toUpperCase()} API key first.`);
+  let url: string;
+  let headers: Record<string, string>;
+  if (provider === "gemini") {
+    url = "https://generativelanguage.googleapis.com/v1beta/models";
+    headers = { "x-goog-api-key": key };
+  } else {
+    url = provider === "groq" ? "https://api.groq.com/openai/v1/models" : "https://api.openai.com/v1/models";
+    headers = { authorization: `Bearer ${key}` };
+  }
+  let response: Response;
+  try { response = await fetch(url, { method: "GET", headers }); }
+  catch { throw new Error(`Could not reach ${provider.toUpperCase()}. Check internet access and try again.`); }
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({})) as { error?: { message?: string } };
+    const message = detail.error?.message?.slice(0, 180);
+    if (response.status === 401 || response.status === 403) throw new Error(`${provider.toUpperCase()} rejected this key (HTTP ${response.status}). Check that it is active and copied completely.`);
+    if (response.status === 429) throw new Error(`${provider.toUpperCase()} rate limit or quota reached. The key was not changed.`);
+    throw new Error(message ? `${provider.toUpperCase()} key test failed: ${message}` : `${provider.toUpperCase()} key test failed (HTTP ${response.status}).`);
+  }
+  const payload = await response.json().catch(() => ({})) as { data?: unknown[]; models?: unknown[] };
+  return { ok: true, modelCount: Array.isArray(payload.data) ? payload.data.length : Array.isArray(payload.models) ? payload.models.length : undefined };
+};
+
 export const checkBackendHealth = async (baseUrl: string, backendSecret?: string): Promise<{ ok: true; authenticated?: boolean; service?: string; timestamp?: string }> => {
   const normalized = cleanBase(baseUrl);
   if (!normalized) throw new Error("Enter and save an HTTPS backend URL first.");
