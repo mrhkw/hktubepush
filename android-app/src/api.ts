@@ -208,3 +208,26 @@ export const checkBackendHealth = async (baseUrl: string, backendSecret?: string
   if (payload.ok !== true || payload.authenticated !== true) throw new Error("The server responded, but shared-secret validation did not pass.");
   return { ok: true, authenticated: true, service: payload.service, timestamp: payload.timestamp };
 };
+
+
+export const testProviderKey = async (provider: Provider, apiKey: string): Promise<{ ok: true; accountLabel: string }> => {
+  const key = apiKey.trim();
+  if (!key) throw new Error(`Paste your ${provider.toUpperCase()} API key first.`);
+  if (key.length > 4096 || /\\s/.test(key)) throw new Error("The API key contains whitespace or is too long. Paste the key without spaces or line breaks.");
+  let url: string;
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (provider === "groq") { url = "https://api.groq.com/openai/v1/models"; headers.authorization = `Bearer ${key}`; }
+  else if (provider === "openai") { url = "https://api.openai.com/v1/models"; headers.authorization = `Bearer ${key}`; }
+  else { url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`; }
+  let response: Response;
+  try { response = await fetch(url, { method: "GET", headers }); }
+  catch { throw new Error(`Could not reach ${provider.toUpperCase()}. Check your internet connection and try again.`); }
+  if (response.status === 401 || response.status === 403) throw new Error(`${provider.toUpperCase()} rejected this key (HTTP ${response.status}). Check the key, project and provider account.`);
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`${provider.toUpperCase()} key test failed (HTTP ${response.status}): ${body.slice(0, 220)}`);
+  }
+  const payload = await response.json().catch(() => ({})) as { data?: unknown[]; models?: unknown[] };
+  const count = provider === "gemini" ? payload.models?.length ?? 0 : payload.data?.length ?? 0;
+  return { ok: true, accountLabel: count ? `${count} models available` : "Provider accepted the key" };
+};
