@@ -189,7 +189,14 @@ function AppContent() {
     setBusy(true);
     setAgentEvents([]);
     setApproval(undefined);
-    const userContext = buildPersonalContext(await loadCustomInstructions());
+    let userContext: string;
+    try {
+      userContext = buildPersonalContext(await loadCustomInstructions());
+    } catch (error) {
+      setAgentEvents([{ type: "error", data: error instanceof Error ? error.message : "Could not load assistant instructions." }]);
+      setBusy(false);
+      return;
+    }
     if (!prefs.backendUrl.trim() || !secrets.backendSecret.trim()) {
       setAgentEvents([{ type: "setup_required", data: "Agent runtime is not configured. Add the HTTPS backend URL and matching backend shared secret in Settings → Agent & Backend." }]);
       setBusy(false);
