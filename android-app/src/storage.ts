@@ -38,7 +38,7 @@ export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
 let secureStoreAvailable: boolean | undefined;
 let legacyMigration: Promise<void> | undefined;
 const checkSecureStore = async () => {
-  if (secureStoreAvailable !== undefined) return secureStoreAvailable;
+  if (secureStoreAvailable === true) return true;
   try { secureStoreAvailable = await SecureStore.isAvailableAsync(); }
   catch { secureStoreAvailable = false; }
   return secureStoreAvailable;
@@ -69,7 +69,7 @@ const readProtected = async (key: string): Promise<string | null> => {
   await migrateLegacyFallback();
   if (!(await checkSecureStore())) throw secureStorageError();
   try { return await SecureStore.getItemAsync(key); }
-  catch { secureStoreAvailable = false; throw secureStorageError(); }
+  catch (error) { secureStoreAvailable = undefined; throw new Error(`Android SecureStore read failed: ${error instanceof Error ? error.message : String(error)}. Credentials were not copied to ordinary storage.`); }
 };
 const writeProtectedBatch = async (values: Record<string, string | null>) => {
   if (Object.keys(values).length === 0) return;
@@ -80,10 +80,16 @@ const writeProtectedBatch = async (values: Record<string, string | null>) => {
       if (value) await SecureStore.setItemAsync(key, value);
       else await SecureStore.deleteItemAsync(key);
     }
-  } catch {
-    secureStoreAvailable = false;
-    throw new Error("Android secure credential storage failed. Credentials were not saved to ordinary app storage; check device security settings and try again.");
+  } catch (error) {
+    secureStoreAvailable = undefined;
+    throw new Error(`Android SecureStore write failed: ${error instanceof Error ? error.message : String(error)}. Credentials were not saved to ordinary app storage.`);
   }
+};
+
+export const saveSecret = async (key: keyof SecretState, value: string): Promise<void> => {
+  const secret = value.trim();
+  if (secret.length > 4096) throw new Error("Credential is too long. Check that you pasted only the API key.");
+  await writeProtectedBatch({ [`${SECRET_PREFIX}${SECRET_KEYS[key]}`]: secret || null });
 };
 
 export const saveManualPlugins = async (plugins: ManualPlugin[]) => {
@@ -107,11 +113,15 @@ export const loadSecrets = async (): Promise<Partial<SecretState>> => {
   const keys: Array<keyof SecretState> = ["openai", "gemini", "groq", "github", "backendSecret"];
   const values = await Promise.all(keys.map(async key => {
     const canonical = `${SECRET_PREFIX}${SECRET_KEYS[key]}`;
-    const current = await readProtected(canonical);
-    if (current) return [key, current] as const;
-    const legacy = await readProtected(`${SECRET_PREFIX}${key}`);
-    if (legacy) await writeProtectedBatch({ [canonical]: legacy });
-    return [key, legacy ?? ""] as const;
+    try {
+      const current = await readProtected(canonical);
+      if (current) return [key, current] as const;
+      const legacy = await readProtected(`${SECRET_PREFIX}${key}`);
+      if (legacy) await writeProtectedBatch({ [canonical]: legacy });
+      return [key, legacy ?? ""] as const;
+    } catch {
+      return [key, ""] as const;
+    }
   }));
   return Object.fromEntries(values) as Partial<SecretState>;
 };

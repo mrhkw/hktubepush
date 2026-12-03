@@ -7,6 +7,8 @@ type NativeController = {
   tap(x: number, y: number): Promise<boolean>;
   setFocusedText(value: string): Promise<boolean>;
   captureScreen(): Promise<string>;
+  performGlobalAction(action: "back" | "home" | "recents" | "notifications" | "quick_settings"): Promise<boolean>;
+  launchApp(packageName: string): Promise<boolean>;
   getInteractiveNodes(): Promise<string>;
   performSemanticAction(selector: string, action: "click" | "focus" | "set_text" | "scroll_forward" | "scroll_backward", value: string | null): Promise<boolean>;
 };
@@ -59,3 +61,21 @@ export const performSemanticDeviceAction = (
   if (action === "set_text" && (!value?.trim() || value.length > 4000)) throw new Error("Text must contain 1 to 4000 characters.");
   return controller().performSemanticAction(target, action, value);
 };
+
+export type DeviceGlobalAction = "back" | "home" | "recents" | "notifications" | "quick_settings";
+export const performDeviceGlobalAction = (action: DeviceGlobalAction) => controller().performGlobalAction(action);
+const LAUNCHABLE_APPS: Record<string, string> = {
+  youtube: "com.google.android.youtube",
+  chrome: "com.android.chrome",
+  whatsapp: "com.whatsapp",
+  gmail: "com.google.android.gm",
+  drive: "com.google.android.apps.docs",
+  maps: "com.google.android.apps.maps",
+  calendar: "com.google.android.calendar",
+  spotify: "com.spotify.music",
+  tiktok: "com.zhiliaoapp.musically",
+  telegram: "org.telegram.messenger",
+  discord: "com.discord",
+  instagram: "com.instagram.android"
+};
+export const launchInstalledApp = (appId: keyof typeof LAUNCHABLE_APPS) => controller().launchApp(LAUNCHABLE_APPS[appId]);
