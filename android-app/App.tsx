@@ -62,7 +62,27 @@ function AppContent() {
   useEffect(() => { if (chats.length) void saveChats(chats); }, [chats]);
 
   const config = useMemo<AgentConfig>(() => ({ baseUrl: prefs.backendUrl, backendSecret: secrets.backendSecret || undefined, credentials: credentialsFromSecrets(secrets, prefs.models), githubToken: secrets.github || undefined, webhookAllowlist: prefs.webhookAllowlist, manualPlugins: plugins }), [prefs, secrets, plugins]);
-  const saveSingleCredential = async (key: keyof SecretState, value: string) => {\n    try {\n      const result = await saveSingleSecret(key, value);\n      setSecrets(current => ({ ...current, [key]: value.trim() }));\n      setSettingsStatus({ kind: "success", message: `${key.toUpperCase()} saved and verified in Android SecureStore.` });\n      return result;\n    } catch (error) {\n      const message = error instanceof Error ? error.message : "Secure credential save failed.";\n      setSettingsStatus({ kind: "error", message });\n      throw error;\n    }\n  };\n  const verifyProvider = async (provider: Provider, apiKey: string) => {\n    try {\n      const result = await testProviderCredential(provider, apiKey);\n      setSettingsStatus({ kind: "success", message: `${provider.toUpperCase()} key is valid${result.modelCount === undefined ? "." : `; ${result.modelCount} models available.`}` });\n    } catch (error) {\n      setSettingsStatus({ kind: "error", message: error instanceof Error ? error.message : "Provider key test failed." });\n    }\n  };\n  const saveSettings = async (nextPrefs: Preferences, nextSecrets: SecretState) => {
+  const saveSingleCredential = async (key: keyof SecretState, value: string) => {
+    try {
+      const result = await saveSingleSecret(key, value);
+      setSecrets(current => ({ ...current, [key]: value.trim() }));
+      setSettingsStatus({ kind: "success", message: `${key.toUpperCase()} saved and verified in Android SecureStore.` });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Secure credential save failed.";
+      setSettingsStatus({ kind: "error", message });
+      throw error;
+    }
+  };
+  const verifyProvider = async (provider: Provider, apiKey: string) => {
+    try {
+      const result = await testProviderCredential(provider, apiKey);
+      setSettingsStatus({ kind: "success", message: `${provider.toUpperCase()} key is valid${result.modelCount === undefined ? "." : `; ${result.modelCount} models available.`}` });
+    } catch (error) {
+      setSettingsStatus({ kind: "error", message: error instanceof Error ? error.message : "Provider key test failed." });
+    }
+  };
+  const saveSettings = async (nextPrefs: Preferences, nextSecrets: SecretState) => {
     setSettingsStatus(undefined);
     try {
       await savePreferences(nextPrefs);
@@ -142,14 +162,18 @@ function AppContent() {
     if ((!text && !attachments.length) || busy) return;
     if (!activeChatId) { newChat(); return; }
     setInput(""); setBusy(true);
-    const userMessage = { id: uid(), role: "user" as const, content: `${text}${attachments.length ? `\n\nAttachments: ${attachments.map(file => file.name).join(", ")}` : ""}` };
+    const userMessage = { id: uid(), role: "user" as const, content: `${text}${attachments.length ? `
+
+Attachments: ${attachments.map(file => file.name).join(", ")}` : ""}` };
     const assistantId = uid();
     updateChat(chatItem => ({ ...chatItem, title: chatItem.messages.length ? chatItem.title : text.slice(0, 42) || "Attachment chat", messages: [...chatItem.messages, userMessage, { id: assistantId, role: "assistant", content: "" }], updatedAt: new Date().toISOString() }));
     try {
       const userContext = buildPersonalContext(await loadCustomInstructions());
       if (!secrets[prefs.provider]) throw new Error(`Save your ${prefs.provider.toUpperCase()} API key in Settings before sending a message.`);
       {
-        await streamChat(config, { messages: [...(activeChat?.messages ?? []).map(message => ({ role: message.role, content: message.content })), { role: "user", content: text || "Please analyze the attached files." }], provider: prefs.provider, systemPrompt: `You are Salman Assistant. Be accurate, transparent about uncertainty, and never claim an action happened without evidence.\n\n${userContext}`, attachments }, event => {
+        await streamChat(config, { messages: [...(activeChat?.messages ?? []).map(message => ({ role: message.role, content: message.content })), { role: "user", content: text || "Please analyze the attached files." }], provider: prefs.provider, systemPrompt: `You are Salman Assistant. Be accurate, transparent about uncertainty, and never claim an action happened without evidence.
+
+${userContext}`, attachments }, event => {
           if (event.type === "token") updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === assistantId ? { ...message, content: message.content + (event.text ?? "") } : message) }));
           if (event.type === "error") updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === assistantId ? { ...message, content: "Error: " + (event.error ?? "stream failed") } : message) }));
         });
@@ -168,9 +192,13 @@ function AppContent() {
       setBusy(false);
       return;
     }
-    try { await runAgent(config, `${userContext}\n\nUser task: ${agentGoal}`, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }, [], prefs.provider); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
+    try { await runAgent(config, `${userContext}
+
+User task: ${agentGoal}`, event => { setAgentEvents(current => [...current, event]); if (event.type === "approval_required") { const data = event.data as any; setApproval({ id: data.id, token: data.approvalToken, action: data.action, reason: data.reason, expiresAt: data.expiresAt }); } }, [], prefs.provider); } catch (error) { setAgentEvents(current => [...current, { type: "error", data: error instanceof Error ? error.message : "Agent failed" }]); } finally { setBusy(false); }
   };
-  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, `${buildPersonalContext()}\n\nUser task: ${agentGoal}`, event => setAgentEvents(current => [...current, event]), [result.approvalGrant], prefs.provider); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
+  const approve = async () => { if (!approval) return; try { const result = await approveAgentAction(config, approval.id, approval.token); setApproval(undefined); setBusy(true); await runAgent(config, `${buildPersonalContext()}
+
+User task: ${agentGoal}`, event => setAgentEvents(current => [...current, event]), [result.approvalGrant], prefs.provider); } catch (error) { Alert.alert("Approval failed", error instanceof Error ? error.message : "Could not approve action"); } finally { setBusy(false); } };
   const toggleBookmark = (messageId: string) => updateChat(chatItem => ({ ...chatItem, messages: chatItem.messages.map(message => message.id === messageId ? { ...message, bookmarked: !message.bookmarked } : message) }));
   const togglePin = (chatId: string) => setChats(current => current.map(chatItem => chatItem.id === chatId ? { ...chatItem, pinned: !chatItem.pinned } : chatItem));
 
