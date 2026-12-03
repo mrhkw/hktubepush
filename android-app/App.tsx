@@ -172,8 +172,13 @@ function AppContent() {
     if (!agentGoal.trim() || busy) return;
     setBusy(true); setAgentEvents([]); setApproval(undefined);
     const userContext = buildPersonalContext(await loadCustomInstructions());
-    if (!prefs.backendUrl.trim()) {
-      setAgentEvents([{ type: "setup_required", data: "Agent tools need a trusted HTTPS backend. Open Settings, add the backend URL and backend secret, then save." }]);
+    if (!secrets[prefs.provider]?.trim()) {
+      setAgentEvents([{ type: "setup_required", data: `Save and test a ${prefs.provider.toUpperCase()} API key in Settings before starting an agent task.` }]);
+      setBusy(false);
+      return;
+    }
+    if (!prefs.backendUrl.trim() || !secrets.backendSecret.trim()) {
+      setAgentEvents([{ type: "setup_required", data: "Agent is not active yet. Deploy the trusted backend, then save its HTTPS URL and the matching BACKEND_SHARED_SECRET in Settings. A provider API key alone enables chat, not remote agent tools." }]);
       setBusy(false);
       return;
     }
