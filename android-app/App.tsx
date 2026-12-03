@@ -239,7 +239,7 @@ function ConnectorMarketplace({ secrets, onOpenSettings, onAddManual, onOpenPhon
     {filtered.map(item => {
       const credentialSaved = hasCredential(item.id);
       const stateLabel = credentialSaved ? "Credential saved · test required" : item.auth === "Android UI" ? "Phone UI only" : item.status === "ready" ? "Adapter available" : "Not integrated";
-      const stateColor = credentialSaved ? colors.green : item.status === "ready" ? colors.accent : colors.muted;
+      const stateColor = credentialSaved ? colors.accent : item.status === "ready" ? colors.accent : colors.muted;
       const setup = () => {
         if (item.auth === "Android UI") { onOpenPhoneControl(); return; }
         if (["openai", "gemini", "groq", "github"].includes(item.id)) { onOpenSettings(); return; }
@@ -387,6 +387,7 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
     </>}
     {section === "AI Providers" && <>
       {heading("AI provider accounts", "Save each key independently, then test it against the provider API")}
+      {status ? <Text style={[styles.saveStatus,{color:status.kind==="success"?colors.green:colors.danger}]}>{status.message}</Text> : null}
       <View style={styles.settingsActions}><Pressable style={styles.secondaryButton} onPress={() => setShowKeys(value => !value)}><Text style={styles.buttonText}>{showKeys ? "Hide keys" : "Show keys"}</Text></Pressable><Text style={styles.muted}>Keys stay on this Android device in SecureStore.</Text></View>
       {providerCard("groq", "Groq", "https://console.groq.com/keys", "llama-3.3-70b-versatile")}
       {providerCard("openai", "OpenAI", "https://platform.openai.com/api-keys", "gpt-4o-mini")}
