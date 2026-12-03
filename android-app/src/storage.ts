@@ -38,7 +38,7 @@ export const loadManualPlugins = async (): Promise<ManualPlugin[]> => {
 let secureStoreAvailable: boolean | undefined;
 let legacyMigration: Promise<void> | undefined;
 const checkSecureStore = async () => {
-  if (secureStoreAvailable !== undefined) return secureStoreAvailable;
+  if (secureStoreAvailable === true) return true;
   try { secureStoreAvailable = await SecureStore.isAvailableAsync(); }
   catch { secureStoreAvailable = false; }
   return secureStoreAvailable;
