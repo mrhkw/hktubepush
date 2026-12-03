@@ -460,7 +460,7 @@ const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.bg }
   settingsInfoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: "#243653" },
   settingsInfoLabel: { color: colors.text, fontSize: 12, fontWeight: "800" },
   settingsFooter: { color: "#526989", fontSize: 9, fontWeight: "900", letterSpacing: 1.5, textAlign: "center", paddingVertical: 14 },
-, connectorIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#203b66', alignItems: 'center', justifyContent: 'center', marginRight: 10 }, connectorIconText: { color: colors.accent, fontSize: 16, fontWeight: '900' }});
+  connectorIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#203b66', alignItems: 'center', justifyContent: 'center', marginRight: 10 }, connectorIconText: { color: colors.accent, fontSize: 16, fontWeight: '900' }});
 
 
 class SalmanErrorBoundary extends React.Component<React.PropsWithChildren, { hasError: boolean }> {
