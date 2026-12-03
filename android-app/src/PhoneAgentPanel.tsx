@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { streamChat, type AgentConfig, type Provider } from "./api";
 import { isDeviceControlEnabled, performSemanticDeviceAction, readInteractiveNodes, type InteractiveNode } from "./deviceControl";
 
