@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { streamChat, type AgentConfig, type AgentEvent, type Provider } from "./api";
+import { streamChat, type AgentConfig, type Provider } from "./api";
 import { isDeviceControlEnabled, performSemanticDeviceAction, readInteractiveNodes, type InteractiveNode } from "./deviceControl";
 
 type PhoneAction = {
@@ -173,6 +173,7 @@ export default function PhoneAgentPanel({ config, provider }: { config: AgentCon
       if (action.action === "scroll_forward" || action.action === "scroll_backward") {
         if (!target.scrollable) throw new Error("The target is no longer scrollable.");
       }
+      if (action.action === "done") throw new Error("The agent has no further action to execute.");
       await performSemanticDeviceAction(action.selector ?? "", action.action, action.action === "set_text" ? action.value ?? null : null);
       const completed = step + 1;
       setStep(completed);
