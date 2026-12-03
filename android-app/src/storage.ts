@@ -135,6 +135,11 @@ export const loadSecrets = async (): Promise<Partial<SecretState>> => {
   }));
   return Object.fromEntries(values) as Partial<SecretState>;
 };
+export const saveSingleSecret = async (key: keyof SecretState, value: string): Promise<void> => {
+  const storageKey = SECRET_PREFIX + SECRET_KEYS[key];
+  await writeProtectedBatch({ [storageKey]: value.trim() || null });
+};
+
 export type SaveSecretsResult = { storage: "secure" };
 export const saveSecrets = async (secrets: SecretState): Promise<SaveSecretsResult> => {
   const keys: Array<keyof SecretState> = ["openai", "gemini", "groq", "github", "backendSecret"];
