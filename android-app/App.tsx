@@ -24,6 +24,7 @@ const AI_MODES: Array<{ id: AiMode; title: string; subtitle: string; requirement
 ];
 const colors = { bg: "#080d1c", panel: "#111a2e", panel2: "#172440", text: "#f4f7ff", muted: "#94a8c7", accent: "#67e8f9", purple: "#a78bfa", danger: "#fb7185", green: "#6ee7b7" };
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const connectorIconFor = (id: string, name: string): string => { const icons: Record<string, string> = { groq: 'G', openai: '◎', gemini: '✦', google: 'G', github: '⌘', 'custom-rest': 'API', youtube: '▶', gmail: '✉', chrome: '◉', whatsapp: '◔', instagram: '◎', drive: '△', maps: '⌖', calendar: '▦', chatgpt: '◎', 'gemini-app': '✦', spotify: '♫', slack: '✳', settings: '⚙', tiktok: '♪', facebook: 'f', messenger: 'ϟ', x: '𝕏', linkedin: 'in', reddit: '●', pinterest: 'P', snapchat: '◐', telegram: '➤', discord: '◉', outlook: 'O', onedrive: '☁', teams: 'T', zoom: 'Z', notion: 'N', trello: '▤', asana: 'A', todoist: '✓', dropbox: '◇', onenote: 'N', gitlab: '◆', bitbucket: '◆', vercel: '▲', supabase: 'S', figma: '◈', canva: 'C', netflix: 'N', twitch: '▣', 'prime-video': '▶', daraz: 'D', amazon: 'a', 'microsoft-copilot': '✧', perplexity: 'P', claude: 'C' }; return icons[id] ?? name.slice(0, 1).toUpperCase(); };
 
 function AppContent() {
   const [tab, setTab] = useState<"chat" | "suggestions" | "agent" | "library" | "connectors" | "settings">("chat");
@@ -237,7 +238,7 @@ function ConnectorMarketplace({ secrets, onOpenSettings, onAddManual, onOpenPhon
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectorRow}>{CONNECTOR_CATEGORIES.map(item => <Pressable key={item} style={[styles.chip, category === item && styles.chipActive]} onPress={() => setCategory(item)}><Text style={styles.chipText}>{item}</Text></Pressable>)}</ScrollView>
     {filtered.map(item => {
       const credentialSaved = hasCredential(item.id);
-      const stateLabel = credentialSaved ? "Credential saved" : item.auth === "Android UI" ? "Phone UI only" : item.status === "ready" ? "Adapter available" : "Not integrated";
+      const stateLabel = credentialSaved ? "Credential saved · test required" : item.auth === "Android UI" ? "Phone UI only" : item.status === "ready" ? "Adapter available" : "Not integrated";
       const stateColor = credentialSaved ? colors.green : item.status === "ready" ? colors.accent : colors.muted;
       const setup = () => {
         if (item.auth === "Android UI") { onOpenPhoneControl(); return; }
@@ -246,7 +247,7 @@ function ConnectorMarketplace({ secrets, onOpenSettings, onAddManual, onOpenPhon
         Alert.alert(item.name, "This connector is catalogued but its official OAuth/API integration is not implemented in this build. It is not connected and cannot execute tasks.");
       };
       return <View key={item.id} style={styles.marketplaceCard}>
-        <View style={styles.marketplaceCardHeader}><View style={styles.flex}><Text style={styles.messageText}>{item.name}</Text><Text style={styles.muted}>{item.category} · {item.auth}</Text></View><Text style={[styles.connectorState, { color: stateColor }]}>{stateLabel}</Text></View>
+        <View style={styles.marketplaceCardHeader}><View style={styles.connectorIcon}><Text style={styles.connectorIconText}>{connectorIconFor(item.id, item.name)}</Text></View><View style={styles.flex}><Text style={styles.messageText}>{item.name}</Text><Text style={styles.muted}>{item.category} · {item.auth}</Text></View><Text style={[styles.connectorState, { color: stateColor }]}>{stateLabel}</Text></View>
         <Text style={styles.muted}>{item.description}</Text><Text style={styles.capabilityText}>{item.capabilities.join(" · ")}</Text>
         <Pressable style={styles.secondaryButton} onPress={setup}><Text style={styles.buttonText}>{item.id === "custom-rest" ? "Add connector" : item.auth === "Android UI" ? "Open phone controls" : ["openai", "gemini", "groq", "github"].includes(item.id) ? "Open credential settings" : "Integration details"}</Text></Pressable>
       </View>;
@@ -458,7 +459,7 @@ const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.bg }
   settingsInfoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: "#243653" },
   settingsInfoLabel: { color: colors.text, fontSize: 12, fontWeight: "800" },
   settingsFooter: { color: "#526989", fontSize: 9, fontWeight: "900", letterSpacing: 1.5, textAlign: "center", paddingVertical: 14 },
-});
+, connectorIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#203b66', alignItems: 'center', justifyContent: 'center', marginRight: 10 }, connectorIconText: { color: colors.accent, fontSize: 16, fontWeight: '900' }});
 
 
 class SalmanErrorBoundary extends React.Component<React.PropsWithChildren, { hasError: boolean }> {
