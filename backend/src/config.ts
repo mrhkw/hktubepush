@@ -15,7 +15,7 @@ export const config = {
     groqBaseUrl: process.env.GROQ_BASE_URL ?? "https://api.groq.com/openai/v1",
     openaiDefaultModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
     geminiDefaultModel: process.env.GEMINI_MODEL ?? "gemini-2.0-flash",
-    groqDefaultModel: process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile",
+    groqDefaultModel: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
   },
 };
 
