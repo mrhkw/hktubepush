@@ -162,8 +162,9 @@ function AppContent() {
     if (!agentGoal.trim() || busy) return;
     setBusy(true); setAgentEvents([]); setApproval(undefined);
     const userContext = buildPersonalContext(await loadCustomInstructions());
-    if (!prefs.backendUrl.trim()) {
-      setAgentEvents([{ type: "setup_required", data: "Agent tools need a trusted HTTPS backend. Open Settings, add the backend URL and backend secret, then save." }]);
+    if (!prefs.backendUrl.trim() || !secrets.backendSecret.trim() || !secrets[prefs.provider]) {
+      const missing = [!prefs.backendUrl.trim() ? "HTTPS backend URL" : "", !secrets.backendSecret.trim() ? "backend shared secret" : "", !secrets[prefs.provider] ? `${prefs.provider.toUpperCase()} API key` : ""].filter(Boolean).join(", ");
+      setAgentEvents([{ type: "setup_required", data: `Agent is not active yet. Missing: ${missing}. Open Settings, save each item, and run the backend connection test.` }]);
       setBusy(false);
       return;
     }
