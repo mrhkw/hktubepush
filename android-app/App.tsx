@@ -285,11 +285,14 @@ function GoogleWorkspaceSection({ clientId }: { clientId: string }) {
   const testAccess = async () => { try { const [mail, drive] = await Promise.all([listGmailMessages(), listDriveFiles()]); setStatus(`Connected: ${mail.resultSizeEstimate} Gmail matches; ${drive.files.length} Drive files loaded.`); } catch (error) { setStatus(error instanceof Error ? error.message : "Google API test failed."); } };
   return <View><Text style={styles.section}>Google Workspace OAuth</Text><Text style={styles.muted}>Requires a Google Cloud OAuth client ID, Gmail API and Drive API. Read-only scopes only.</Text><><Pressable style={styles.secondaryButton} disabled={!request} onPress={() => void promptAsync()}><Text style={styles.buttonText}>Connect Google account</Text></Pressable><Pressable style={styles.secondaryButton} onPress={() => void testAccess()}><Text style={styles.buttonText}>Test Gmail + Drive access</Text></Pressable></>{status ? <Text style={styles.saveStatus}>{status}</Text> : null}</View>;
 }
-function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, onSave }: { prefs: Preferences; secrets: SecretState; status?: { kind: "success" | "error"; message: string }; backendStatus?: { kind: "success" | "error"; message: string }; onTestBackend: (url: string, backendSecret: string) => Promise<void>; onSave: (prefs: Preferences, secrets: SecretState) => Promise<void> }) {
+function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, onSave, onSaveCredential, onTestProvider }: { prefs: Preferences; secrets: SecretState; status?: { kind: "success" | "error"; message: string }; backendStatus?: { kind: "success" | "error"; message: string }; onTestBackend: (url: string, backendSecret: string) => Promise<void>; onSave: (prefs: Preferences, secrets: SecretState) => Promise<void>; onSaveCredential: (key: keyof SecretState, value: string) => Promise<unknown>; onTestProvider: (provider: Provider, apiKey: string) => Promise<void> }) {
   const [draftPrefs, setDraftPrefs] = useState(prefs);
   const [draftSecrets, setDraftSecrets] = useState(secrets);
   const [customInstructions, setCustomInstructions] = useState("");
   const [customInstructionsStatus, setCustomInstructionsStatus] = useState("");
+  const [phoneAccessEnabled, setPhoneAccessEnabled] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState<string | null>(null);
+  useEffect(() => { void isDeviceControlEnabled().then(setPhoneAccessEnabled).catch(() => setPhoneAccessEnabled(false)); }, []);
   useEffect(() => { void loadCustomInstructions().then(setCustomInstructions); }, []);
   useEffect(() => { setDraftPrefs(prefs); }, [prefs]);
   useEffect(() => { setDraftSecrets(secrets); }, [secrets]);
@@ -302,6 +305,15 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
           <Text style={styles.title}>Settings</Text>
           <Text style={styles.muted}>Account, AI providers, phone access and integrations</Text>
         </View>
+      </View>
+
+      <View style={styles.connectorCard}>
+        <Text style={styles.section}>Android phone access</Text>
+        <Text style={styles.muted}>Grant Android Accessibility permission to inspect visible app controls and perform approved actions. Android does not provide unrestricted access to every app or protected system surface.</Text>
+        <View style={styles.row}><View style={styles.flex}><Text style={styles.messageText}>{phoneAccessEnabled ? "Accessibility enabled" : "Accessibility not enabled"}</Text><Text style={styles.muted}>Permission status on this device</Text></View><Text style={{ color: phoneAccessEnabled ? colors.green : colors.danger, fontWeight: "900" }}>{phoneAccessEnabled ? "ON" : "OFF"}</Text></View>
+        <Pressable style={styles.primaryButtonWide} onPress={() => void openDeviceControlSettings().catch(error => Alert.alert("Phone access", error instanceof Error ? error.message : "Could not open Accessibility settings."))}><Text style={styles.buttonText}>Open Android Accessibility settings</Text></Pressable>
+        <Pressable style={styles.secondaryButton} onPress={() => void isDeviceControlEnabled().then(setPhoneAccessEnabled).catch(() => setPhoneAccessEnabled(false))}><Text style={styles.buttonText}>Refresh permission status</Text></Pressable>
+        <Text style={styles.muted}>Automation stays visible and interruptible. Android account security, passwords, OTPs and protected confirmation screens remain under your control.</Text>
       </View>
 
       <View style={styles.connectorCard}>
@@ -326,6 +338,10 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
           <View key={key}>
             <Text style={styles.label}>{key.toUpperCase()} API KEY</Text>
             <TextInput style={styles.textField} value={draftSecrets[key]} onChangeText={value => setSecret(key, value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder={`Paste ${key} API key`} placeholderTextColor={colors.muted} />
+            <View style={styles.row}>
+              <Pressable style={styles.secondaryButton} disabled={credentialBusy === key || !draftSecrets[key].trim()} onPress={() => { setCredentialBusy(key); void onSaveCredential(key, draftSecrets[key]).then(() => onTestProvider(key, draftSecrets[key])).catch(() => undefined).finally(() => setCredentialBusy(null)); }}><Text style={styles.buttonText}>{credentialBusy === key ? "Saving…" : "Save & verify key"}</Text></Pressable>
+              <Pressable style={styles.secondaryButton} disabled={credentialBusy === key || !draftSecrets[key].trim()} onPress={() => void onTestProvider(key, draftSecrets[key])}><Text style={styles.buttonText}>Test key</Text></Pressable>
+            </View>
             <Text style={styles.label}>MODEL ID</Text>
             <TextInput style={styles.textField} value={draftPrefs.models[key]} onChangeText={value => setDraftPrefs(current => ({ ...current, models: { ...current.models, [key]: value } }))} autoCapitalize="none" autoCorrect={false} placeholder="Provider model ID" placeholderTextColor={colors.muted} />
           </View>
@@ -341,8 +357,11 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
         {backendStatus ? <Text style={[styles.saveStatus, { color: backendStatus.kind === "success" ? colors.green : colors.danger }]}>{backendStatus.message}</Text> : null}
         <Text style={styles.label}>BACKEND SHARED SECRET</Text>
         <TextInput style={styles.textField} value={draftSecrets.backendSecret} onChangeText={value => setSecret("backendSecret", value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Same value as BACKEND_SHARED_SECRET on server" placeholderTextColor={colors.muted} />
-        <Text style={styles.muted}>The server must have the matching BACKEND_SHARED_SECRET in its deployment environment. This app stores its copy in Android SecureStore.</Text>
-        <Pressable style={styles.linkButton} onPress={() => openLink("https://github.com/mrhkw/hktubepush/settings/secrets/actions")}><Text style={styles.linkText}>GitHub Actions secrets (CI/build only) ↗</Text></Pressable>
+        <View style={styles.row}>
+          <Pressable style={styles.secondaryButton} disabled={credentialBusy === "backendSecret" || !draftSecrets.backendSecret.trim()} onPress={() => { setCredentialBusy("backendSecret"); void onSaveCredential("backendSecret", draftSecrets.backendSecret).finally(() => setCredentialBusy(null)); }}><Text style={styles.buttonText}>{credentialBusy === "backendSecret" ? "Saving…" : "Save backend secret"}</Text></Pressable>
+          <Pressable style={styles.secondaryButton} onPress={() => openLink("https://vercel.com/dashboard")}><Text style={styles.buttonText}>Backend environment ↗</Text></Pressable>
+        </View>
+        <Text style={styles.muted}>Save the matching BACKEND_SHARED_SECRET in the deployed backend host. GitHub Actions secrets only configure CI workflows, not a running backend.</Text>
       </View>
 
       <View style={styles.connectorCard}>
@@ -360,6 +379,7 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
         <Pressable style={styles.linkButton} onPress={() => openLink("https://github.com/settings/personal-access-tokens/new")}><Text style={styles.linkText}>Create GitHub token ↗</Text></Pressable>
         <Text style={styles.label}>GITHUB TOKEN</Text>
         <TextInput style={styles.textField} value={draftSecrets.github} onChangeText={value => setSecret("github", value)} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Paste GitHub token" placeholderTextColor={colors.muted} />
+        <Pressable style={styles.secondaryButton} disabled={credentialBusy === "github" || !draftSecrets.github.trim()} onPress={() => { setCredentialBusy("github"); void onSaveCredential("github", draftSecrets.github).finally(() => setCredentialBusy(null)); }}><Text style={styles.buttonText}>{credentialBusy === "github" ? "Saving…" : "Save GitHub token"}</Text></Pressable>
       </View>
 
       <View style={styles.connectorCard}>
