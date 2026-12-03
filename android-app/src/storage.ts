@@ -61,7 +61,7 @@ const migrateLegacyFallback = () => {
     // Never leave the old plaintext copy on disk, even when secure migration fails.
     await AsyncStorage.removeItem(LEGACY_FALLBACK_SECRETS);
     if (failure) throw new Error("Previously saved credentials could not be securely migrated and the plaintext copy was removed. Re-enter them after secure storage is available.");
-  })();
+  })().catch(error => { legacyMigration = undefined; throw error; });
   return legacyMigration;
 };
 const secureStorageError = () => new Error("Android secure credential storage is unavailable. Configure a device screen lock, restart the app, and try again. Credentials were not saved in plaintext.");
@@ -69,7 +69,7 @@ const readProtected = async (key: string): Promise<string | null> => {
   await migrateLegacyFallback();
   if (!(await checkSecureStore())) throw secureStorageError();
   try { return await SecureStore.getItemAsync(key); }
-  catch { secureStoreAvailable = false; throw secureStorageError(); }
+  catch (error) { throw new Error("Android SecureStore could not read a protected credential: " + (error instanceof Error ? error.message : "unknown keystore error") + ". Credentials were not moved to ordinary storage."); }
 };
 const writeProtectedBatch = async (values: Record<string, string | null>) => {
   if (Object.keys(values).length === 0) return;
@@ -77,12 +77,32 @@ const writeProtectedBatch = async (values: Record<string, string | null>) => {
   if (!(await checkSecureStore())) throw secureStorageError();
   try {
     for (const [key, value] of Object.entries(values)) {
-      if (value) await SecureStore.setItemAsync(key, value);
-      else await SecureStore.deleteItemAsync(key);
+      try {
+        if (value) await SecureStore.setItemAsync(key, value);
+        else await SecureStore.deleteItemAsync(key);
+      } catch (error) {
+        const label = key.replace(SECRET_PREFIX, "").replace(/_/g, " ");
+        throw new Error("SecureStore could not save " + label + ": " + (error instanceof Error ? error.message : "Android Keystore rejected the write") + ". Nothing was copied to ordinary app storage.");
+      }
     }
-  } catch {
-    secureStoreAvailable = false;
-    throw new Error("Android secure credential storage failed. Credentials were not saved to ordinary app storage; check device security settings and try again.");
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Android secure credential storage failed. No plaintext fallback was used.");
+  }
+};
+
+export const testSecureStorage = async (): Promise<void> => {
+  await migrateLegacyFallback();
+  if (!(await checkSecureStore())) throw secureStorageError();
+  const key = SECRET_PREFIX + "diagnostic:" + Date.now();
+  const value = "secure-test-" + Math.random().toString(36).slice(2);
+  try {
+    await SecureStore.setItemAsync(key, value);
+    const stored = await SecureStore.getItemAsync(key);
+    if (stored !== value) throw new Error("SecureStore returned a different value during read-back verification.");
+  } catch (error) {
+    throw new Error("Android secure storage self-test failed: " + (error instanceof Error ? error.message : "Keystore test failed") + ". Check Android lock-screen security and device Keystore.");
+  } finally {
+    try { await SecureStore.deleteItemAsync(key); } catch { /* Diagnostic key contains no secret. */ }
   }
 };
 
@@ -115,6 +135,11 @@ export const loadSecrets = async (): Promise<Partial<SecretState>> => {
   }));
   return Object.fromEntries(values) as Partial<SecretState>;
 };
+export const saveSingleSecret = async (key: keyof SecretState, value: string): Promise<void> => {
+  const storageKey = SECRET_PREFIX + SECRET_KEYS[key];
+  await writeProtectedBatch({ [storageKey]: value.trim() || null });
+};
+
 export type SaveSecretsResult = { storage: "secure" };
 export const saveSecrets = async (secrets: SecretState): Promise<SaveSecretsResult> => {
   const keys: Array<keyof SecretState> = ["openai", "gemini", "groq", "github", "backendSecret"];

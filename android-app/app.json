@@ -5,15 +5,19 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "androidNavigationBar": {
       "backgroundColor": "#080d1c",
       "barStyle": "light-content",
-      "visible": "visible"
+      "visible": "visible",
+      "translucent": false
     },
     "newArchEnabled": true,
     "android": {
       "package": "com.mrhkw.hktubeagent",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#080d1c"
       }
     },
