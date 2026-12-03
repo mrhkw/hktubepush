@@ -80,9 +80,9 @@ const writeProtectedBatch = async (values: Record<string, string | null>) => {
       if (value) await SecureStore.setItemAsync(key, value);
       else await SecureStore.deleteItemAsync(key);
     }
-  } catch {
-    secureStoreAvailable = false;
-    throw new Error("Android secure credential storage failed. Credentials were not saved to ordinary app storage; check device security settings and try again.");
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.replace(/(sk-[A-Za-z0-9_-]+|gsk_[A-Za-z0-9_-]+|AIza[A-Za-z0-9_-]+)/g, "[REDACTED]").slice(0, 180) : "Unknown Android Keystore error";
+    throw new Error(`Android SecureStore write failed: ${detail}. No plaintext fallback was used.`);
   }
 };
 
