@@ -461,7 +461,7 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
       {heading("AI provider accounts", "Save each key independently, then test it against the provider API")}
       {status ? <Text style={[styles.saveStatus,{color:status.kind==="success"?colors.green:colors.danger}]}>{status.message}</Text> : null}
       <View style={styles.settingsActions}><Pressable style={styles.secondaryButton} onPress={() => setShowKeys(value => !value)}><Text style={styles.buttonText}>{showKeys ? "Hide keys" : "Show keys"}</Text></Pressable><Text style={styles.muted}>Keys stay on this Android device in SecureStore.</Text></View>
-      {providerCard("groq", "Groq", "https://console.groq.com/keys", "llama-3.3-70b-versatile")}
+      {providerCard("groq", "Groq", "https://console.groq.com/keys", "openai/gpt-oss-120b")}
       {providerCard("openai", "OpenAI", "https://platform.openai.com/api-keys", "gpt-4o-mini")}
       {providerCard("gemini", "Google Gemini", "https://aistudio.google.com/app/apikey", "gemini-2.0-flash")}
       {card(<><Text style={styles.section}>Active provider</Text><View style={styles.selectorRow}>{(["groq", "openai", "gemini"] as const).map(provider => <Pressable key={provider} style={[styles.chip, draftPrefs.provider === provider && styles.chipActive]} onPress={() => setDraftPrefs(current => ({ ...current, provider }))}><Text style={styles.chipText}>{provider.toUpperCase()}</Text></Pressable>)}</View>{saveButton("Save active provider")}</>)}
