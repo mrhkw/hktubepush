@@ -115,6 +115,14 @@ export const loadSecrets = async (): Promise<Partial<SecretState>> => {
   }));
   return Object.fromEntries(values) as Partial<SecretState>;
 };
+export const saveSingleSecret = async (key: keyof SecretState, value: string): Promise<{ storage: "secure"; verified: boolean }> => {
+  const storageKey = `${SECRET_PREFIX}${SECRET_KEYS[key]}`;
+  await writeProtectedBatch({ [storageKey]: value.trim() || null });
+  if (!value.trim()) return { storage: "secure", verified: true };
+  const saved = await SecureStore.getItemAsync(storageKey);
+  if (saved !== value.trim()) throw new Error(`${key.toUpperCase()} credential write could not be verified. The value was not confirmed in Android SecureStore.`);
+  return { storage: "secure", verified: true };
+};
 export type SaveSecretsResult = { storage: "secure" };
 export const saveSecrets = async (secrets: SecretState): Promise<SaveSecretsResult> => {
   const keys: Array<keyof SecretState> = ["openai", "gemini", "groq", "github", "backendSecret"];
