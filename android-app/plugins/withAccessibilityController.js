@@ -152,6 +152,15 @@ class SalmanAccessibilityService : AccessibilityService() {
         return ok
     }
 
+    fun globalAction(action: String): Boolean = when (action) {
+        "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+        "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+        "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+        "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+        "quick_settings" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+        else -> false
+    }
+
     fun tap(x: Float, y: Float, done: (Boolean) -> Unit) {
         val path = Path().apply { moveTo(x, y) }
         val gesture = android.accessibilityservice.GestureDescription.Builder()
@@ -212,6 +221,38 @@ class AccessibilityControllerModule(private val context: ReactApplicationContext
             if (service.performSemanticAction(selector, action, value)) promise.resolve(true)
             else promise.reject("SEMANTIC_ACTION_FAILED", "No matching visible node accepted the action. Refresh the node tree and verify the target.")
         } catch (error: Exception) { promise.reject("SEMANTIC_ACTION_FAILED", error) }
+    }
+
+    @ReactMethod fun performGlobalAction(action: String, promise: Promise) {
+        val service = SalmanAccessibilityService.instance
+        if (service == null) { promise.reject("ACCESSIBILITY_DISABLED", "Accessibility permission is not enabled."); return }
+        if (action !in setOf("back", "home", "recents", "notifications", "quick_settings")) {
+            promise.reject("INVALID_GLOBAL_ACTION", "Unsupported Android system action."); return
+        }
+        try {
+            if (service.globalAction(action)) promise.resolve(true)
+            else promise.reject("GLOBAL_ACTION_REJECTED", "Android rejected the system action.")
+        } catch (error: Exception) { promise.reject("GLOBAL_ACTION_FAILED", error) }
+    }
+
+    @ReactMethod fun launchApp(packageName: String, promise: Promise) {
+        val service = SalmanAccessibilityService.instance
+        if (service == null) { promise.reject("ACCESSIBILITY_DISABLED", "Enable Salman Accessibility before launching apps from the phone control panel."); return }
+        val allowed = setOf(
+            "com.google.android.youtube", "com.android.chrome", "com.whatsapp",
+            "com.google.android.gm", "com.google.android.apps.docs",
+            "com.google.android.apps.maps", "com.google.android.calendar",
+            "com.spotify.music", "com.zhiliaoapp.musically", "org.telegram.messenger",
+            "com.discord", "com.instagram.android"
+        )
+        if (packageName !in allowed) { promise.reject("APP_NOT_ALLOWED", "This app is not in the approved launcher list."); return }
+        try {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+                ?: throw IllegalStateException("This app is not installed or Android did not expose a launch activity.")
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launchIntent)
+            promise.resolve(true)
+        } catch (error: Exception) { promise.reject("APP_LAUNCH_FAILED", error) }
     }
 
     @ReactMethod fun tap(x: Double, y: Double, promise: Promise) {
