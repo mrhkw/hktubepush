@@ -12,7 +12,7 @@ type PhoneAction = {
 
 const MAX_STEPS = 8;
 const MAX_NODES = 90;
-const BLOCKED_LABEL = /\b(send|post|publish|delete|remove|purchase|buy|checkout|transfer|payment|pay|password|passcode|one.?time.?password|otp|verification code|factory reset|uninstall|install|log.?out|sign.?out|change password)\b/i;
+const BLOCKED_LABEL = /\b(send|post|publish|delete|remove|purchase|buy|checkout|transfer|payment|pay|password|passcode|one.?time.?password|otp|verification code|factory reset|uninstall|install|log.?out|sign.?out|login|log in|sign in|account security|permission|allow|deny|change password)\b/i;
 const styles = StyleSheet.create({
   wrap: { gap: 11, padding: 13, borderRadius: 18, borderWidth: 1, borderColor: "#294365", backgroundColor: "#0d1729", marginTop: 12 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
@@ -33,9 +33,9 @@ const styles = StyleSheet.create({
   log: { color: "#c7d2e5", fontSize: 11, lineHeight: 16 }
 });
 
-const selectorFor = (node: InteractiveNode): string => node.viewId || node.text || node.description;
+const selectorFor = (node: InteractiveNode): string => node.viewId || (node.editable ? "" : node.text || node.description);
 const safeNodes = (nodes: InteractiveNode[]) => nodes
-  .filter(node => node.enabled && !node.password && (node.text || node.description || node.viewId))
+  .filter(node => node.enabled && !node.password && Boolean(selectorFor(node)))
   .slice(0, MAX_NODES);
 
 const parseAction = (raw: string): PhoneAction => {
@@ -86,14 +86,17 @@ export default function PhoneAgentPanel({ config, provider }: { config: AgentCon
     setStatus("Reasoning about the current screen…");
     const nodePayload = currentNodes.map(node => ({
       selector: selectorFor(node),
-      text: node.text.slice(0, 140),
-      description: node.description.slice(0, 140),
+      text: node.editable ? "[editable field; current value hidden]" : node.text.slice(0, 140),
+      description: node.editable ? "" : node.description.slice(0, 140),
       className: node.className.slice(0, 100),
       clickable: node.clickable,
       editable: node.editable,
       scrollable: node.scrollable,
       bounds: node.bounds
     }));
+    if (currentNodes.some(node => BLOCKED_LABEL.test([node.text, node.description].join(" ")))) {
+      throw new Error("This screen appears to contain a login, permission or consequential-action flow. Handle that screen manually; the operator has stopped.");
+    }
     const prompt = [
       "User task: " + goal.trim(),
       "Approved actions already completed: " + JSON.stringify(completed),
@@ -216,6 +219,6 @@ export default function PhoneAgentPanel({ config, provider }: { config: AgentCon
       <View style={styles.row}><Pressable style={styles.button} onPress={() => void approve()}><Text style={styles.buttonText}>Approve this action</Text></Pressable><Pressable style={styles.danger} onPress={stop}><Text style={styles.buttonText}>Reject & stop</Text></Pressable></View>
     </View>}
     {history.length > 0 && <View><Text style={styles.nodeTitle}>Action history · {step}/{MAX_STEPS}</Text>{history.map((item, index) => <Text key={index} style={styles.log}>✓ {item}</Text>)}</View>}
-    {nodes.length > 0 && <View><Text style={styles.nodeTitle}>Visible controls · {nodes.length}</Text><ScrollView nestedScrollEnabled style={{ maxHeight: 180 }}>{nodes.slice(0, 16).map((node, index) => <View key={selectorFor(node) + index} style={styles.node}><Text style={styles.nodeTitle}>{node.text || node.description || node.viewId}</Text><Text style={styles.muted}>{node.className} · {node.clickable ? "clickable" : ""} {node.editable ? "editable" : ""} {node.scrollable ? "scrollable" : ""}</Text></View>)}</ScrollView></View>}
+    {nodes.length > 0 && <View><Text style={styles.nodeTitle}>Visible controls · {nodes.length}</Text><ScrollView nestedScrollEnabled style={{ maxHeight: 180 }}>{nodes.slice(0, 16).map((node, index) => <View key={selectorFor(node) + index} style={styles.node}><Text style={styles.nodeTitle}>{node.editable ? "Editable field · current value hidden" : node.text || node.description || node.viewId}</Text><Text style={styles.muted}>{node.className} · {node.clickable ? "clickable" : ""} {node.editable ? "editable" : ""} {node.scrollable ? "scrollable" : ""}</Text></View>)}</ScrollView></View>}
   </View>;
 }
