@@ -61,7 +61,7 @@ const migrateLegacyFallback = () => {
     // Never leave the old plaintext copy on disk, even when secure migration fails.
     await AsyncStorage.removeItem(LEGACY_FALLBACK_SECRETS);
     if (failure) throw new Error("Previously saved credentials could not be securely migrated and the plaintext copy was removed. Re-enter them after secure storage is available.");
-  })();
+  })().catch(error => { legacyMigration = undefined; throw error; });
   return legacyMigration;
 };
 const secureStorageError = () => new Error("Android secure credential storage is unavailable. Configure a device screen lock, restart the app, and try again. Credentials were not saved in plaintext.");
