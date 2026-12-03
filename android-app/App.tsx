@@ -304,9 +304,15 @@ function SettingsScreen({ prefs, secrets, status, backendStatus, onTestBackend, 
     <ScrollView style={styles.flex} contentContainerStyle={styles.settings} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text style={styles.title}>Settings</Text>
-          <Text style={styles.muted}>Account, AI providers, phone access and integrations</Text>
+          <Text style={styles.title}>Control Centre</Text>
+          <Text style={styles.muted}>Your AI, phone permissions, connected services and privacy.</Text>
         </View>
+      </View>
+
+      <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+        <View style={{ flex: 1, backgroundColor: colors.panel, borderRadius: 14, padding: 11, borderWidth: 1, borderColor: "#263b5c" }}><Text style={{ color: colors.purple, fontSize: 18 }}>✦</Text><Text style={styles.label}>ACTIVE AI</Text><Text style={styles.messageText}>{prefs.provider.toUpperCase()}</Text><Text style={styles.muted}>{secrets[prefs.provider] ? "Key saved" : "Key missing"}</Text></View>
+        <View style={{ flex: 1, backgroundColor: colors.panel, borderRadius: 14, padding: 11, borderWidth: 1, borderColor: "#263b5c" }}><Text style={{ color: colors.accent, fontSize: 18 }}>⌁</Text><Text style={styles.label}>AGENT</Text><Text style={styles.messageText}>{prefs.backendUrl && secrets.backendSecret ? "Configured" : "Setup needed"}</Text><Text style={styles.muted}>Backend + secret</Text></View>
+        <View style={{ flex: 1, backgroundColor: colors.panel, borderRadius: 14, padding: 11, borderWidth: 1, borderColor: "#263b5c" }}><Text style={{ color: phoneAccessEnabled ? colors.green : colors.danger, fontSize: 18 }}>▣</Text><Text style={styles.label}>PHONE</Text><Text style={styles.messageText}>{phoneAccessEnabled ? "Enabled" : "Off"}</Text><Text style={styles.muted}>Accessibility</Text></View>
       </View>
 
       <View style={styles.connectorCard}>
